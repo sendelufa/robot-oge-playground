@@ -113,10 +113,13 @@ const Robot = (() => {
   }
 
   function wallIn(state, direction) {
-    const { x, y } = state;
+    const { x, y, field } = state;
     const [dx, dy] = directions.get(direction);
-    if (dx) return `v,${x + Math.max(dx, 0)},${y}`;
-    return `h,${x},${y + Math.max(dy, 0)}`;
+    const wallY = y + Math.max(dy, 0);
+    const wall = `${dx ? "v" : "h"},${x + Math.max(dx, 0)},${wallY}`;
+    if (field.walls.has(wall)) return wall;
+    const extension = field.leftwardWall;
+    return dy && extension && x < extension.x && wallY === extension.y ? wall : null;
   }
 
   function step(state) {
@@ -132,13 +135,13 @@ const Robot = (() => {
     state.count++;
     state.pc++;
     if (condition) {
-      feedback.condition = condition(direction => !state.field.walls.has(wallIn(state, direction)));
+      feedback.condition = condition(direction => !wallIn(state, direction));
       if (!feedback.condition) state.pc = skip;
     } else if (word === "закрасить") {
       state.painted.add(`${state.x},${state.y}`);
     } else {
       const wall = wallIn(state, word);
-      if (state.field.walls.has(wall)) {
+      if (wall) {
         state.status = "collision";
         state.hit = wall;
         return feedback;

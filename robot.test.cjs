@@ -149,3 +149,81 @@ test("the second set has an independent set of solvable variants", () => {
     assert.deepEqual(result.painted, result.field.targets);
   }
 });
+
+const addedExamples = [
+  {
+    start: [0, -4],
+    walls: "v,0,-4 v,0,-3 v,0,-2 v,0,-1 h,0,0 h,1,0 h,2,0 h,3,0 h,4,0 v,5,0 v,5,1 v,5,2 v,5,3",
+    targets: "-1,-4 -1,-3 -1,-2 -1,-1 4,0 4,1 4,2 4,3",
+    program: `вверх влево вниз
+нц пока не справа свободно закрасить вниз кц
+вправо
+нц пока справа свободно вправо кц
+нц пока не справа свободно закрасить вниз кц`,
+  },
+  {
+    start: [-3, -1],
+    walls: "h,-3,0 h,-2,0 h,-1,0 v,0,0 v,0,1 v,0,2 v,0,3 v,0,4 h,0,5 h,1,5 h,2,5",
+    targets: "-3,-1 -2,-1 -1,-1 0,-1 0,0 0,1 0,2 0,3 0,4",
+    program: `нц пока не снизу свободно закрасить вправо кц
+закрасить вниз
+нц пока не слева свободно и снизу свободно закрасить вниз кц
+если не слева свободно то закрасить все`,
+  },
+  {
+    start: [-4, -1],
+    walls: "h,-4,0 h,-3,0 h,-2,0 h,-1,0 v,0,0 v,0,1 v,0,2",
+    targets: "-4,-1 -3,-1 -2,-1 -1,-1 0,-1 0,0 0,1 0,2",
+    program: `нц пока не снизу свободно закрасить вправо кц
+закрасить вниз
+нц пока не слева свободно закрасить вниз кц`,
+  },
+  {
+    start: [1, -1],
+    walls: "h,0,0 h,1,0 h,2,0 h,3,0 v,4,-1 h,4,-1 h,5,-1 h,6,-1 v,7,-2 h,7,-2 h,8,-2 h,9,-2 v,10,-3 h,10,-3 h,11,-3 h,12,-3 v,13,-4 h,13,-4 h,14,-4 h,15,-4",
+    targets: "4,-2 5,-2 6,-2 7,-3 8,-3 9,-3 10,-4 11,-4 12,-4 13,-5 14,-5 15,-5",
+    program: `нц пока справа свободно вправо кц
+нц пока не справа свободно
+  вверх вправо
+  нц пока не снизу свободно и справа свободно закрасить вправо кц
+  если не справа свободно то закрасить все
+кц`,
+  },
+  {
+    start: [0, 5],
+    walls: "h,-4,0 h,-3,0 h,-2,0 h,-1,0 v,0,0 v,0,1 v,0,2 v,0,3 v,0,4 v,0,5",
+    targets: "-4,-1 -3,-1 -2,-1 -1,-1 0,-1 0,0 0,1 0,2 0,3 0,4 0,5",
+    program: `нц пока не слева свободно закрасить вверх кц
+закрасить влево
+нц пока не снизу свободно закрасить влево кц`,
+  },
+];
+
+test("the first variant in each new set matches its diagram and expected paint", () => {
+  assert.equal(sets.length, 7);
+  addedExamples.forEach(({ start, walls, targets }, index) => {
+    const set = sets[index + 2];
+    const field = makeField(0, set);
+    assert.deepEqual(field.start, start, set.label);
+    assert.deepEqual(field.walls, new Set(walls.split(" ")), set.label);
+    assert.deepEqual(field.targets, new Set(targets.split(" ")), set.label);
+  });
+});
+
+test("a single program per new set solves all its variants", () => {
+  addedExamples.forEach(({ program }, index) => {
+    const set = sets[index + 2];
+    assert.ok(set.layouts.length > 1, set.label);
+    set.layouts.forEach((_, variant) => {
+      assert.equal(run(program, variant, set).status, "passed", `${set.label}, field ${variant + 1}`);
+    });
+  });
+});
+
+test("the staircase approach remains a wall beyond the initial viewport", () => {
+  const set = sets[5];
+  const result = run("влево влево влево если не снизу свободно то вниз все", 0, set);
+  assert.equal(result.status, "collision");
+  assert.equal(result.hit, "h,-2,0");
+  assert.deepEqual([result.x, result.y], [-2, -1]);
+});

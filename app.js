@@ -7,6 +7,7 @@
   const lines = byId("line-numbers");
   const canvas = byId("board");
   const runButton = byId("run");
+  const setSelect = byId("set-select");
   const drafts = new Map();
   let activeSet;
   let variant = 0;
@@ -142,6 +143,10 @@
       const [axis, x, y] = wallCoordinates(wall);
       segment(x, y, x + Number(axis === "h"), y + Number(axis === "v"));
     }
+    if (field.leftwardWall && camera.x < field.leftwardWall.x) {
+      const { x, y } = field.leftwardWall;
+      segment(camera.x, y, x, y);
+    }
     ctx.stroke();
     if (execution?.hit) {
       const [axis, x, y] = wallCoordinates(execution.hit);
@@ -200,11 +205,10 @@
     updateLines();
     showField(draft?.variant ?? 0);
 
-    byId("task-target").textContent = `Закрасьте клетки вплотную ${set.horizontalSide} горизонтальной частью стены и ${set.verticalSide} от вертикальной. Клетки напротив разрывов оставьте пустыми.`;
-    byId("task-detail").textContent = `Робот начинает у ${set.startEnd} конца стены. В каждой части стены есть один разрыв.`;
-    setButtons.forEach((button, index) => {
-      button.setAttribute("aria-pressed", String(sets[index] === activeSet));
-    });
+    byId("task-title").textContent = set.title ?? set.label;
+    byId("task-target").textContent = set.target;
+    byId("task-detail").textContent = set.detail;
+    setSelect.selectedIndex = sets.indexOf(set);
   }
 
   function parsedProgram() {
@@ -335,14 +339,8 @@
     }
   }
 
-  const setButtons = sets.map(set => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = set.label;
-    button.addEventListener("click", () => showSet(set));
-    return button;
-  });
-  byId("set-buttons").append(...setButtons);
+  setSelect.append(...sets.map(set => new Option(set.label)));
+  setSelect.addEventListener("change", () => showSet(sets[setSelect.selectedIndex]));
   byId("next-field").addEventListener("click", () => showField((variant + 1) % activeSet.layouts.length));
   byId("step").addEventListener("click", () => {
     pause();
