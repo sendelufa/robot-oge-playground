@@ -1,0 +1,151 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { compile, createRun, step, finish } = require("./robot.js");
+const { sets, makeField } = require("./fields.js");
+
+function run(source, variant = 0, set = sets[0]) {
+  const field = makeField(variant, set);
+  return finish(createRun(compile(source), field));
+}
+
+test("the same algorithm follows the corner and skips gaps on every field", () => {
+  const source = `нц пока слева свободно
+  если не снизу свободно то
+    закрасить
+  все
+  влево
+кц
+нц пока не слева свободно
+  закрасить
+  вверх
+кц
+нц пока слева свободно
+  вверх
+кц
+нц пока не слева свободно
+  закрасить
+  вверх
+кц`;
+  assert.ok(sets[0].layouts.length > 1);
+  for (let variant = 0; variant < sets[0].layouts.length; variant++) {
+    const result = run(source, variant);
+    assert.equal(result.status, "passed");
+    assert.deepEqual(result.painted, result.field.targets);
+  }
+});
+
+test("conditions use the current position and honor parentheses and logical precedence", () => {
+  const result = run(`если справа свободно или слева свободно и снизу свободно то
+  влево
+  если не (слева свободно и (снизу свободно или не сверху свободно)) то
+    закрасить
+  все
+все`);
+  assert.deepEqual([...result.painted], ["5,-1"]);
+  assert.equal(result.status, "mismatch");
+});
+
+test("a step executes one command or condition and reports the source line", () => {
+  const state = createRun(compile("если справа свободно то\nвправо\nвсе"), makeField(0));
+  assert.equal(step(state).line, 1);
+  assert.equal(state.x, 6);
+  assert.equal(step(state).line, 2);
+  assert.equal(state.x, 7);
+  assert.equal(state.status, "mismatch");
+});
+
+test("invalid or unsupported input is rejected before anything runs", () => {
+  for (const [source, line] of [
+    ["вправо\nalert(1)", 2],
+    ["вправо\nсправа свободно", 2],
+    ["нц пока справа свободно\n  вправо", 3],
+    ["если справа свободно\n  вправо\nвсе", 2],
+    ["если влево то вправо все", 1],
+    ["вниз\nкц", 2],
+    ["нц пока справа свободно кц", 1],
+  ]) {
+    assert.throws(() => compile(source), { line });
+  }
+});
+
+test("a wall blocks movement in both directions", () => {
+  const state = run("вниз");
+  assert.equal(state.status, "collision");
+  assert.deepEqual([state.x, state.y], [6, -1]);
+  const otherSide = run("влево влево влево вниз вправо вверх");
+  assert.equal(otherSide.status, "collision");
+  assert.deepEqual([otherSide.x, otherSide.y], [4, 0]);
+});
+
+test("an infinite walk halts at the execution limit", () => {
+  const state = run("нц пока справа свободно вправо кц");
+  assert.equal(state.status, "limit");
+  assert.ok(state.x > 100);
+});
+
+test("the check distinguishes missing and extra paint", () => {
+  const state = run("закрасить влево влево влево закрасить");
+  assert.equal(state.status, "mismatch");
+  assert.equal(state.extra, 1);
+  assert.equal(state.missing, state.field.targets.size - 1);
+});
+
+test("the first field matches the screenshot down to each wall edge", () => {
+  const field = makeField(0);
+  assert.deepEqual(field.start, [6, -1]);
+  assert.deepEqual(field.walls, new Set([
+    "h,0,0", "h,1,0", "h,4,0", "h,5,0", "h,6,0",
+    "v,0,-1", "v,0,-2", "v,0,-3", "v,0,-6", "v,0,-7", "v,0,-8",
+  ]));
+  assert.deepEqual(field.targets, new Set([
+    "0,-1", "1,-1", "4,-1", "5,-1", "6,-1", "0,-2", "0,-3", "0,-6", "0,-7", "0,-8",
+  ]));
+});
+
+test("the robot can cross both gaps and move freely away from the wall", () => {
+  const horizontal = run("влево влево влево вниз");
+  assert.deepEqual([horizontal.x, horizontal.y], [3, 0]);
+  const vertical = run("влево влево влево влево влево влево вверх вверх вверх влево");
+  assert.deepEqual([vertical.x, vertical.y], [-1, -4]);
+  const openSpace = run("вверх вправо");
+  assert.deepEqual([openSpace.x, openSpace.y], [7, -2]);
+});
+
+test("the upper-right set starts with the new diagram", () => {
+  const field = makeField(0, sets[1]);
+  assert.deepEqual(field.start, [-7, 0]);
+  assert.deepEqual(field.walls, new Set([
+    "h,-7,0", "h,-6,0", "h,-5,0", "h,-4,0", "h,-2,0", "h,-1,0",
+    "v,0,0", "v,0,1", "v,0,2", "v,0,5", "v,0,6",
+  ]));
+  assert.deepEqual(field.targets, new Set([
+    "-7,0", "-6,0", "-5,0", "-4,0", "-2,0", "-1,0", "-1,1", "-1,2", "-1,5", "-1,6",
+  ]));
+});
+
+test("the second set has an independent set of solvable variants", () => {
+  const source = `нц пока справа свободно
+  если не сверху свободно то
+    закрасить
+  все
+  вправо
+кц
+нц пока не справа свободно
+  закрасить
+  вниз
+кц
+нц пока справа свободно
+  вниз
+кц
+нц пока не справа свободно
+  закрасить
+  вниз
+кц`;
+  const set = sets[1];
+  assert.ok(set.layouts.length > 1);
+  for (let variant = 0; variant < set.layouts.length; variant++) {
+    const result = run(source, variant, set);
+    assert.equal(result.status, "passed");
+    assert.deepEqual(result.painted, result.field.targets);
+  }
+});
