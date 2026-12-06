@@ -123,11 +123,27 @@
     ctx.clip();
     ctx.fillStyle = "#f8faf5";
     ctx.fillRect(left, top, cell * cols, cell * rows);
+    const painted = execution?.painted;
     ctx.fillStyle = "#edb16e";
-    for (const value of execution?.painted ?? []) {
+    for (const value of painted ?? []) {
       const [x, y] = value.split(",").map(Number);
       if (onBoard(x, y)) ctx.fillRect(pointX(x), pointY(y), cell, cell);
     }
+
+    const inset = Math.min(3, cell * .15);
+    ctx.fillStyle = "#edb16e50";
+    ctx.strokeStyle = "#9e642e";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    for (const value of field.targets) {
+      const [x, y] = value.split(",").map(Number);
+      if (!onBoard(x, y)) continue;
+      const px = pointX(x);
+      const py = pointY(y);
+      if (!painted?.has(value)) ctx.fillRect(px, py, cell, cell);
+      ctx.strokeRect(px + inset, py + inset, cell - inset * 2, cell - inset * 2);
+    }
+    ctx.setLineDash([]);
 
     ctx.strokeStyle = "#dbe6dc";
     ctx.lineWidth = 1;
@@ -172,7 +188,7 @@
     ctx.fillRect(x + size * .39, y + size * .66, size * .22, Math.max(1, size * .04));
     ctx.restore();
 
-    canvas.setAttribute("aria-label", `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. Робот (${rx}, ${ry}). Закрашено клеток: ${execution?.painted.size ?? 0}.`);
+    canvas.setAttribute("aria-label", `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. Робот (${rx}, ${ry}). Нужно закрасить клеток: ${field.targets.size}. Закрашено клеток: ${painted?.size ?? 0}.`);
     byId("step-count").textContent = `Шагов: ${execution?.count ?? 0}`;
   }
 
