@@ -3,6 +3,7 @@
 const Hero = (() => {
   const imagePath = "assets/ice-cartographer.webp";
   const sheets = new Map();
+  const portraitCrop = [0, 0, 640, 960];
   const phases = [
     { title: "Следопыт", outfits: [
       ["Первый выход", [216, 0, 157, 309]],
@@ -23,8 +24,14 @@ const Hero = (() => {
       ["Кристальный веер", [817, 639, 269, 363]],
       ["Хранительница льда", [1044, 639, 488, 370], "polygon(16% 0, 100% 0, 100% 100%, 0 100%, 0 90%, 4% 86%, 4% 58%, 13% 49%)"],
     ] },
-    { title: "Бонус", bonus: true, image: "assets/polar-light.webp", outfits: [
-      ["Полярное сияние", [0, 0, 640, 960]],
+    { title: "Полярная серия", bonus: true, outfits: [
+      ["Небесный мост", portraitCrop, null, "polar-upper-gap"],
+      ["Береговой дозор", portraitCrop, null, "polar-lower-gap-right"],
+      ["Снежный проводник", portraitCrop, null, "polar-lower-gap-left"],
+      ["Северный чертёж", portraitCrop, null, "polar-parallel-walls"],
+      ["Ступени метели", portraitCrop, null, "polar-stairs"],
+      ["Ледяной отвес", portraitCrop, null, "polar-outside-corner"],
+      ["Полярное сияние", portraitCrop, null, "polar-room-corners"],
     ] },
   ];
   const { sets } = Fields;
@@ -66,7 +73,7 @@ const Hero = (() => {
     canvas.height = height;
     canvas.setAttribute("aria-hidden", "true");
     frame.append(canvas);
-    const path = stage.image ?? imagePath;
+    const path = stage.taskId ? `assets/${stage.taskId}.webp` : imagePath;
     if (!sheets.has(path)) sheets.set(path, loadSheet(path));
     sheets.get(path).then(image => {
       if (image) canvas.getContext("2d").drawImage(image, x, y, width, height, 0, 0, width, height);
@@ -81,36 +88,39 @@ const Hero = (() => {
     portrait.dataset.locked = !stage;
     title.textContent = stage ? stage.title : "Первый образ ещё впереди";
     phase.textContent = stage
-      ? `Ступень ${stage.rank} · ${stage.phase}`
-      : "Пройди все варианты одного из заданий 1–13, чтобы открыть первый образ.";
+      ? `${stage.taskId ? "Задание" : "Ступень"} ${stage.rank} · ${stage.phase}`
+      : "Пройди все варианты любого задания, чтобы открыть образ.";
     for (const [index, card] of cards.entries()) card.setAttribute("aria-pressed", String(index + 1 === stage?.rank));
   }
 
   function render() {
     const mainEarned = earnedMainCount();
-    const bonusCompleted = earnedBonusCount();
-    const bonusEarned = bonusCompleted === bonusTasks.length;
-    const earned = mainEarned + Number(bonusEarned);
+    const completedBonus = new Set(bonusTasks.filter(set => TrainingProgress.hasHeroReward(set.id)).map(set => set.id));
+    const earned = mainEarned + completedBonus.size;
     const total = stages.length;
     progress.setAttribute("aria-valuemax", total);
     progress.setAttribute("aria-valuenow", earned);
     document.getElementById("hero-summary").textContent = `${earned} из ${total} образов`;
     for (const [index, { heading, title, firstRank, bonus }] of phaseTitles.entries()) {
       heading.textContent = bonus
-        ? `${title} · ${bonusCompleted} из ${bonusTasks.length} заданий`
+        ? `${title} · ${completedBonus.size} из ${bonusTasks.length} образов`
         : mainEarned >= firstRank ? title : `Фаза ${index + 1}`;
     }
+    let latest;
     for (const [index, card] of cards.entries()) {
       const stage = stages[index];
-      const locked = stage.bonus ? !bonusEarned : index >= mainEarned;
+      const locked = stage.taskId ? !completedBonus.has(stage.taskId) : index >= mainEarned;
+      if (!locked) latest = stage;
       if (card.disabled === locked) continue;
       card.disabled = locked;
       card.querySelector(".hero-stage-illustration").replaceChildren(locked ? lock() : art(stage));
-      card.querySelector(".hero-stage-name").textContent = locked ? `Ступень ${stage.rank}` : `${stage.rank}. ${stage.title}`;
+      card.querySelector(".hero-stage-name").textContent = locked
+        ? `${stage.taskId ? "Задание" : "Ступень"} ${stage.rank}`
+        : `${stage.rank}. ${stage.title}`;
       card.querySelector(".hero-stage-state").textContent = locked ? "Закрыто" : "Открыто";
       track[index].classList.toggle("earned", !locked);
     }
-    inspect(bonusEarned ? stages.at(-1) : stages[mainEarned - 1]);
+    inspect(latest);
   }
 
   function setup() {
@@ -129,9 +139,9 @@ const Hero = (() => {
       phaseTitles.push({ heading, title: phase.title, firstRank: stages.length + 1, bonus: phase.bonus });
       const row = document.createElement("div");
       row.className = "hero-stages";
-      for (const [title, crop, mask] of phase.outfits) {
+      for (const [title, crop, mask, taskId] of phase.outfits) {
         const rank = stages.length + 1;
-        const stage = { rank, title, crop, mask, phase: phase.title, bonus: phase.bonus, image: phase.image };
+        const stage = { rank, title, crop, mask, phase: phase.title, taskId };
         stages.push(stage);
         const card = document.createElement("button");
         card.className = "hero-stage";
@@ -142,7 +152,7 @@ const Hero = (() => {
         state.textContent = "Закрыто";
         const label = document.createElement("span");
         label.className = "hero-stage-name";
-        label.textContent = `Ступень ${rank}`;
+        label.textContent = `${taskId ? "Задание" : "Ступень"} ${rank}`;
         const illustration = document.createElement("span");
         illustration.className = "hero-stage-illustration";
         illustration.append(lock());
@@ -165,7 +175,7 @@ const Hero = (() => {
       if (phase.bonus) {
         const note = document.createElement("p");
         note.className = "hero-bonus-note";
-        note.textContent = "Пройди задания 14–20, чтобы открыть бонусный образ.";
+        note.textContent = "Каждое задание 14–20 открывает свой образ.";
         section.append(note);
       }
       section.append(row);
@@ -176,11 +186,8 @@ const Hero = (() => {
   function unlock(taskId) {
     if (!TrainingProgress.grantHeroReward(taskId)) return null;
     const mainEarned = earnedMainCount();
-    const bonusEarned = earnedBonusCount() === bonusTasks.length;
-    const bonusTask = bonusTasks.some(set => set.id === taskId);
-    if (bonusTask && !bonusEarned) return null;
-    const stage = bonusTask ? stages.at(-1) : stages[mainEarned - 1];
-    const earned = mainEarned + Number(bonusEarned);
+    const stage = stages.find(candidate => candidate.taskId === taskId) ?? stages[mainEarned - 1];
+    const earned = mainEarned + earnedBonusCount();
     return { ...stage, final: earned === stages.length };
   }
 

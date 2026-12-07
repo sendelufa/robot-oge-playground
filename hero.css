@@ -97,7 +97,6 @@
 .hero-phase h2 { margin-bottom: 8px; color: var(--ice-light); font-size: 19px; }
 .hero-bonus-note { margin-bottom: 8px; color: var(--console-muted); font-size: 13px; }
 .hero-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 139px), 1fr)); gap: 8px; }
-.hero-phase-bonus .hero-stages { grid-template-columns: minmax(0, 270px); }
 .hero-stage {
   display: grid;
   grid-template-rows: auto 1fr auto;

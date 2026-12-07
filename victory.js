@@ -76,7 +76,7 @@ const Victory = (() => {
     document.getElementById("victory-hero-link").hidden = !unlock;
     if (unlock) {
       outfit.querySelector(".victory-outfit-art").replaceChildren(Hero.art(unlock));
-      outfit.querySelector(".victory-outfit-name").textContent = `Ступень ${unlock.rank} · ${unlock.title}`;
+      outfit.querySelector(".victory-outfit-name").textContent = `${unlock.taskId ? "Задание" : "Ступень"} ${unlock.rank} · ${unlock.title}`;
     }
     document.getElementById("victory-mode").textContent = modeName;
     let title = "Круто сработано!";
