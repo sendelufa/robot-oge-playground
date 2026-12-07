@@ -200,7 +200,6 @@ const addedExamples = [
 ];
 
 test("the first variant in each new set matches its diagram and expected paint", () => {
-  assert.equal(sets.length, 7);
   addedExamples.forEach(({ start, walls, targets }, index) => {
     const set = sets[index + 2];
     const field = makeField(0, set);
@@ -226,4 +225,78 @@ test("the staircase approach remains a wall beyond the initial viewport", () => 
   assert.equal(result.status, "collision");
   assert.equal(result.hit, "h,-2,0");
   assert.deepEqual([result.x, result.y], [-2, -1]);
+});
+
+const latestExamples = [
+  {
+    start: [5, 3], edges: 20, targets: "0,6 1,6 2,6 3,6 4,6",
+    program: `нц пока слева свободно влево кц
+нц пока не слева свободно вниз кц
+закрасить влево
+нц пока не сверху свободно закрасить влево кц`,
+  },
+  {
+    start: [-3, -1], edges: 11, targets: "0,0 0,1 0,2 0,3 0,4 1,4 2,4",
+    program: `нц пока не снизу свободно вправо кц
+вниз
+нц пока снизу свободно закрасить вниз кц
+нц пока не снизу свободно закрасить вправо кц`,
+  },
+  {
+    start: [0, 0], edges: 20, targets: "3,0 3,1 3,2 3,3 3,4 3,5 0,5 1,5 2,5",
+    program: `нц пока справа свободно вправо кц
+нц пока снизу свободно закрасить вниз кц
+нц пока слева свободно закрасить влево кц
+закрасить`,
+  },
+  {
+    start: [0, 0], edges: 20, targets: "0,0 1,0 2,0 3,0 0,5 1,5 2,5 3,5",
+    program: `закрасить
+нц пока справа свободно вправо закрасить кц
+нц пока снизу свободно вниз кц
+закрасить
+нц пока слева свободно влево закрасить кц`,
+  },
+  {
+    start: [0, 0], edges: 15, targets: "0,0 1,0 2,0 2,1 2,2 -1,3 -1,4 -1,5 -1,6 0,6 1,6 2,6", marked: [-1, 6],
+    program: `нц пока справа свободно закрасить вправо кц
+нц пока снизу свободно закрасить вниз кц
+закрасить
+нц пока не снизу свободно влево кц
+вниз закрасить
+нц пока не справа свободно вниз закрасить кц
+вправо
+нц пока не сверху свободно закрасить вправо кц`,
+  },
+  {
+    start: [-1, 0], edges: 15, targets: "-1,0 -1,1 -1,2 -1,3 0,3 1,3 2,3 3,0 4,0 5,0 5,1 5,2", marked: [-1, 3],
+    program: `закрасить
+нц пока не справа свободно вниз закрасить кц
+вправо
+нц пока не сверху свободно закрасить вправо кц
+нц пока сверху свободно вверх кц
+нц пока справа свободно закрасить вправо кц
+нц пока не справа свободно закрасить вниз кц`,
+  },
+];
+
+test("the six new starter fields match the reference diagrams", () => {
+  assert.equal(sets.length, 13);
+  latestExamples.forEach(({ start, edges, targets, marked }, index) => {
+    const set = sets[index + 7];
+    const field = makeField(0, set);
+    assert.deepEqual(field.start, start, set.label);
+    assert.equal(field.walls.size, edges, set.label);
+    assert.deepEqual(field.targets, new Set(targets.split(" ")), set.label);
+    assert.deepEqual(field.markedTarget, marked, set.label);
+  });
+});
+
+test("reference programs solve every layout for each of the six new tasks", () => {
+  latestExamples.forEach(({ program }, index) => {
+    const set = sets[index + 7];
+    set.layouts.forEach((_, variant) => {
+      assert.equal(run(program, variant, set).status, "passed", `${set.label}, field ${variant + 1}`);
+    });
+  });
 });

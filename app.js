@@ -77,12 +77,19 @@
     let [minX, minY] = field.start;
     let maxX = minX + 1;
     let maxY = minY + 1;
-    for (const wall of field.walls) {
-      const [axis, x, y] = wallCoordinates(wall);
+    function include(x, y, width, height) {
       minX = Math.min(minX, x);
       minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x + Number(axis === "h"));
-      maxY = Math.max(maxY, y + Number(axis === "v"));
+      maxX = Math.max(maxX, x + width);
+      maxY = Math.max(maxY, y + height);
+    }
+    for (const wall of field.walls) {
+      const [axis, x, y] = wallCoordinates(wall);
+      include(x, y, Number(axis === "h"), Number(axis === "v"));
+    }
+    for (const target of field.targets) {
+      const [x, y] = target.split(",").map(Number);
+      include(x, y, 1, 1);
     }
     const cols = Math.max(10, maxX - minX + 3);
     const rows = Math.max(10, maxY - minY + 2);
@@ -110,8 +117,6 @@
     ctx.clearRect(0, 0, width, height);
     const [rx, ry] = execution ? [execution.x, execution.y] : field.start;
     const { cols, rows } = camera;
-    camera.x = Math.min(Math.max(camera.x, rx - cols + 2), rx - 1);
-    camera.y = Math.min(Math.max(camera.y, ry - rows + 2), ry - 1);
     const cell = Math.min((width - 20) / cols, (height - 20) / rows);
     const left = (width - cell * cols) / 2;
     const top = (height - cell * rows) / 2;
@@ -150,6 +155,15 @@
       ctx.strokeRect(px + inset, py + inset, cell - inset * 2, cell - inset * 2);
     }
     ctx.setLineDash([]);
+
+    if (field.markedTarget) {
+      const [x, y] = field.markedTarget;
+      ctx.fillStyle = "#79451f";
+      ctx.font = `700 ${Math.round(cell * .49)}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("X", pointX(x + .5), pointY(y + .5));
+    }
 
     ctx.strokeStyle = "#dbe6dc";
     ctx.lineWidth = 1;
@@ -194,11 +208,12 @@
     ctx.fillRect(x + size * .39, y + size * .66, size * .22, Math.max(1, size * .04));
     ctx.restore();
 
+    const offscreen = !onBoard(rx, ry);
     const positionAndGoal = `Робот (${rx}, ${ry}). Нужно закрасить клеток: ${field.targets.size}.`;
     canvas.setAttribute("aria-label", mode === "exam"
       ? `Стартовое поле. ${positionAndGoal}`
       : `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. ${positionAndGoal} Закрашено клеток: ${painted?.size ?? 0}.`);
-    byId("step-count").textContent = `Шагов: ${execution?.count ?? 0}`;
+    byId("step-count").textContent = `Шагов: ${execution?.count ?? 0}${offscreen ? " · Робот вне видимой области" : ""}`;
   }
 
   function reset() {
@@ -407,7 +422,7 @@
     }
   }
 
-  setSelect.append(...sets.map(set => new Option(set.label)));
+  setSelect.append(...sets.map((set, index) => new Option(`${index + 1}. ${set.label}`)));
   connectModeMenu(showMode);
   byId("mode-back").addEventListener("click", showMenu);
   setSelect.addEventListener("change", () => showSet(sets[setSelect.selectedIndex]));

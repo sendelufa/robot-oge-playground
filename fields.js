@@ -73,6 +73,48 @@ const Fields = (() => {
       build: layout => outsideCorner(layout, true),
       layouts: [[4, 6], [6, 3], [2, 8], [5, 4], [1, 1]],
     },
+    {
+      label: "Прямоугольник · снаружи снизу",
+      target: "Закрасьте клетки снаружи под нижней стеной и клетку по диагонали от правого нижнего угла.",
+      detail: "Робот стартует справа от прямоугольника, на уровне одной из его строк.",
+      build: outsideRectangle,
+      layouts: [[4, 6, 1, 3], [2, 4, 0, 0], [7, 3, 0, 2], [5, 7, 2, 6], [1, 1, 0, 0]],
+    },
+    {
+      label: "Стена с двумя поворотами · снизу",
+      target: "Закрасьте клетки справа от вертикального участка и над нижним горизонтальным участком.",
+      detail: "Стена идёт вправо, вниз, затем снова вправо. Робот начинает над левым краем первого участка.",
+      build: lowerOffsetWall,
+      layouts: [[3, 5, 3], [5, 2, 4], [2, 7, 1], [6, 4, 2], [1, 1, 5]],
+    },
+    {
+      label: "Прямоугольник · справа и снизу",
+      target: "Закрасьте клетки внутри прямоугольника вдоль правой и нижней стен.",
+      detail: "Робот начинает в верхней левой клетке прямоугольника.",
+      build: ([width, height]) => rectangle(width, height, [0, 0], { right: "left", bottom: "above" }),
+      layouts: [[4, 6], [2, 3], [6, 2], [3, 8], [1, 4]],
+    },
+    {
+      label: "Прямоугольник · сверху и снизу",
+      target: "Закрасьте клетки внутри прямоугольника вдоль верхней и нижней стен.",
+      detail: "Робот начинает в верхней левой клетке прямоугольника.",
+      build: ([width, height]) => rectangle(width, height, [0, 0], { top: "below", bottom: "above" }),
+      layouts: [[4, 6], [2, 5], [7, 2], [5, 1], [1, 3]],
+    },
+    {
+      label: "Вертикальная змейка",
+      target: "Закрасьте клетки под первым и пятым участками и слева от второго и четвёртого. Закрасьте также клетку X.",
+      detail: "Стена идёт вправо, вниз, влево, вниз и вправо. Робот начинает под левым краем верхнего участка.",
+      build: verticalSnake,
+      layouts: [[3, 3, 3, 3, 3], [5, 2, 2, 4, 4], [2, 4, 5, 2, 3], [4, 5, 4, 1, 5], [1, 1, 1, 1, 1]],
+    },
+    {
+      label: "Горизонтальная змейка",
+      target: "Закрасьте клетки слева от первого и пятого участков и под вторым и четвёртым. Закрасьте также клетку X.",
+      detail: "Стена идёт вниз, вправо, вверх, вправо и вниз. Робот начинает слева у верхнего края первого участка.",
+      build: horizontalSnake,
+      layouts: [[3, 3, 3, 3, 3], [5, 2, 2, 4, 4], [2, 4, 5, 2, 3], [4, 5, 4, 1, 5], [1, 1, 1, 1, 1]],
+    },
   ];
 
   function makeField(variant, set = sets[0]) {
@@ -146,6 +188,55 @@ const Fields = (() => {
       addSegment(field, "v", x, y, 1);
       addSegment(field, "h", x, y, treadWidth, "above");
     }
+    return field;
+  }
+
+  function rectangle(width, height, start, paint) {
+    const field = { walls: new Set(), targets: new Set(), start };
+    addSegment(field, "h", 0, 0, width, paint.top);
+    addSegment(field, "h", 0, height, width, paint.bottom);
+    addSegment(field, "v", 0, 0, height);
+    addSegment(field, "v", width, 0, height, paint.right);
+    return field;
+  }
+
+  function outsideRectangle([width, height, distance, row]) {
+    const field = rectangle(width, height, [width + distance, row], { bottom: "below" });
+    field.targets.add(`${width},${height}`);
+    return field;
+  }
+
+  function lowerOffsetWall([upperWidth, height, lowerWidth]) {
+    const field = { walls: new Set(), targets: new Set(), start: [-upperWidth, -1] };
+    addSegment(field, "h", -upperWidth, 0, upperWidth);
+    addSegment(field, "v", 0, 0, height, "right");
+    addSegment(field, "h", 0, height, lowerWidth, "above");
+    return field;
+  }
+
+  function verticalSnake([topWidth, upperHeight, middleWidth, lowerHeight, bottomWidth]) {
+    const left = topWidth - middleWidth;
+    const bottom = upperHeight + lowerHeight;
+    const field = { walls: new Set(), targets: new Set(), start: [0, 0], markedTarget: [left - 1, bottom] };
+    addSegment(field, "h", 0, 0, topWidth, "below");
+    addSegment(field, "v", topWidth, 0, upperHeight, "left");
+    addSegment(field, "h", left, upperHeight, middleWidth);
+    addSegment(field, "v", left, upperHeight, lowerHeight, "left");
+    addSegment(field, "h", left, bottom, bottomWidth, "below");
+    field.targets.add(field.markedTarget.join(","));
+    return field;
+  }
+
+  function horizontalSnake([leftHeight, bottomWidth, middleHeight, topWidth, rightHeight]) {
+    const top = leftHeight - middleHeight;
+    const right = bottomWidth + topWidth;
+    const field = { walls: new Set(), targets: new Set(), start: [-1, 0], markedTarget: [-1, leftHeight] };
+    addSegment(field, "v", 0, 0, leftHeight, "left");
+    addSegment(field, "h", 0, leftHeight, bottomWidth, "below");
+    addSegment(field, "v", bottomWidth, top, middleHeight);
+    addSegment(field, "h", bottomWidth, top, topWidth, "below");
+    addSegment(field, "v", right, top, rightHeight, "left");
+    field.targets.add(field.markedTarget.join(","));
     return field;
   }
 
