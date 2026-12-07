@@ -8,6 +8,10 @@
   const canvas = byId("board");
   const runButton = byId("run");
   const setSelect = byId("set-select");
+  const fieldProgress = byId("field-progress");
+  const fieldProgressCount = byId("field-progress-count");
+  const suiteProgressTrack = byId("suite-progress-track");
+  const suiteStatus = byId("suite-status");
   const menu = byId("mode-picker");
   const trainer = byId("trainer");
   const gallery = byId("gallery");
@@ -35,6 +39,54 @@
     byId("result").dataset.tone = tone;
     if (byId("status-title").textContent !== title) byId("status-title").textContent = title;
     byId("status-detail").textContent = detail;
+  }
+
+  function updateFieldProgress() {
+    const total = field.targets.size;
+    let matched = 0;
+    for (const target of field.targets) {
+      if (execution?.painted.has(target)) matched++;
+    }
+
+    const status = execution?.status;
+    const passed = status === "passed";
+    const failed = status && status !== "running" && !passed;
+    fieldProgress.dataset.state = passed ? "passed" : failed ? "failed" : "pending";
+    fieldProgress.style.setProperty("--completion", matched / Math.max(1, total));
+    const count = `${matched} из ${total} клеток`;
+    fieldProgress.setAttribute("aria-valuemax", total);
+    fieldProgress.setAttribute("aria-valuenow", matched);
+    const outcome = passed ? "Вариант пройден. " : failed ? "Вариант не пройден. " : "";
+    fieldProgress.setAttribute("aria-valuetext", outcome + count);
+    fieldProgressCount.textContent = passed ? "✓ Пройден" : count;
+  }
+
+  function showSuiteProgress(results) {
+    const total = activeSet.layouts.length;
+    let passed = 0;
+    const segments = Array.from({ length: total }, (_, index) => {
+      const segment = document.createElement("span");
+      const result = results?.[index];
+      if (result) {
+        const success = result.status === "passed";
+        if (success) passed++;
+        segment.dataset.state = success ? "passed" : "failed";
+        segment.style.setProperty("--reveal-delay", `${index * 30}ms`);
+        segment.title = `Вариант ${index + 1} · ${success ? "Пройден" : "Не пройден"}`;
+      }
+      return segment;
+    });
+    suiteProgressTrack.replaceChildren(...segments);
+    suiteProgressTrack.setAttribute("aria-valuemax", total);
+    suiteProgressTrack.setAttribute("aria-valuenow", passed);
+    suiteProgressTrack.setAttribute("aria-valuetext", results ? `Пройдено ${passed} из ${total} вариантов` : "Ещё не проверены");
+    if (!results) {
+      suiteStatus.textContent = "Ещё не проверены";
+      suiteStatus.removeAttribute("data-state");
+    } else {
+      suiteStatus.textContent = passed === total ? "✓ Все варианты пройдены" : `Пройдено ${passed} из ${total} вариантов`;
+      suiteStatus.dataset.state = passed === total ? "passed" : "failed";
+    }
   }
 
   function highlight(line, error = false) {
@@ -114,6 +166,7 @@
       ? `Стартовое поле. ${positionAndGoal}`
       : `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. ${positionAndGoal} Закрашено клеток: ${painted?.size ?? 0}.`);
     byId("step-count").textContent = `Шагов: ${execution?.count ?? 0}${offscreen ? " · Робот вне видимой области" : ""}`;
+    if (mode !== "exam") updateFieldProgress();
   }
 
   function reset() {
@@ -148,6 +201,7 @@
     editor.setSelectionRange(editor.value.length, editor.value.length);
     editor.scrollLeft = 0;
     updateLines();
+    showSuiteProgress();
     showField(draft?.variant ?? 0);
 
     byId("task-title").textContent = set.title ?? set.label;
@@ -364,22 +418,27 @@
       byId("exam-status").textContent = passed ? "Пройдено" : "Не пройдено";
       return;
     }
-    if (!program) return;
-    const passed = results.filter(result => result.status === "passed").length;
+    if (!program) {
+      suiteStatus.textContent = "Исправьте программу и проверьте снова";
+      suiteStatus.dataset.state = "error";
+      return;
+    }
     const firstFailure = results.findIndex(result => result.status !== "passed");
     if (firstFailure >= 0) showField(firstFailure);
     execution = results[variant];
     highlight(execution.last.line, ["collision", "limit"].includes(execution.status));
     updateBoard();
+    showSuiteProgress(results);
     if (firstFailure < 0) {
-      setStatus("Все варианты пройдены", `Успешно: ${passed} из ${results.length}.`, "success");
+      setStatus("Вариант пройден", "Алгоритм завершился и закрасил все нужные клетки.", "success");
     } else {
-      setStatus(`Пройдено ${passed} из ${results.length} вариантов`, `Вариант ${variant + 1}. ${failureDetail(execution)}`, "error");
+      setStatus(`Вариант ${variant + 1} не пройден`, failureDetail(execution), "error");
     }
   }
 
   function changed() {
     updateLines();
+    if (suiteStatus.hasAttribute("data-state")) showSuiteProgress();
     reset();
   }
 

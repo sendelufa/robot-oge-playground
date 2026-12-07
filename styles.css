@@ -287,24 +287,77 @@ h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.1; letter-spacing: -.047e
 .legend .legend-target { border: 1px dashed var(--arcade-amber); background: var(--field-target); }
 .legend .legend-paint { background: var(--arcade-jade); }
 #step-count { font-variant-numeric: tabular-nums; }
-.result {
+.progress-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr));
+  align-items: start;
+  gap: 7px 14px;
+  padding: 8px 12px 4px;
+}
+.field-progress-panel, .suite-progress {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.progress-label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 11px;
-  min-height: 63px;
+  gap: 5px 10px;
+  min-height: 31px;
+}
+.progress-label h3 { font-size: 13px; }
+#field-progress-count { color: var(--console-muted); font: 700 12px/1.35 var(--mono); }
+.field-progress-panel:has([data-state="passed"]) #field-progress-count,
+#suite-status[data-state="passed"] { color: var(--arcade-jade); }
+.field-progress-panel:has([data-state="failed"]) #field-progress-count,
+#suite-status[data-state="error"] { color: var(--field-error); }
+.field-progress-track {
+  height: 10px;
+  background: var(--field-grid);
+  overflow: hidden;
+}
+.field-progress-track span {
+  display: block;
+  height: 100%;
+  background: var(--arcade-amber);
+  transform-origin: left center;
+  transform: scaleX(var(--completion, 0));
+  transition: transform 160ms ease-out, background-color 140ms ease;
+}
+.field-progress-track[data-state="passed"] span { background: var(--arcade-jade); }
+.field-progress-track[data-state="failed"] span { background: var(--field-error); }
+.result {
   margin-top: auto;
   padding: 10px 12px;
   background: var(--console-panel);
   border-top: 1px solid var(--console-line);
 }
-.result-text { flex: 1 1 170px; }
-.result h3 { font-size: 14px; }
-.result h3::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; background: var(--arcade-jade); vertical-align: 2px; }
-.result p { margin-top: 2px; font-size: 12px; overflow-wrap: anywhere; }
-.result button { min-height: 33px; font-size: 12px; }
-.result[data-tone="error"] h3::before { background: var(--field-error); }
+#status-title { font-size: 14px; }
+#status-title::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; background: var(--arcade-jade); vertical-align: 2px; }
+#status-detail { margin-top: 2px; font-size: 12px; overflow-wrap: anywhere; }
+.result[data-tone="error"] #status-title::before { background: var(--field-error); }
+#check-all { min-height: 31px; font-size: 12px; }
+.suite-progress-track { display: flex; gap: 4px; }
+.suite-progress-track span {
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  background: var(--field-grid);
+}
+.suite-progress-track [data-state] {
+  transform-origin: left center;
+  animation: segment-fill 160ms ease-out var(--reveal-delay) both;
+}
+.suite-progress-track [data-state="passed"] { background: var(--arcade-jade); }
+.suite-progress-track [data-state="failed"] {
+  background: repeating-linear-gradient(135deg, var(--arcade-rust) 0 5px, var(--field-error) 5px 7px);
+}
+#suite-status { color: var(--console-muted); font-size: 12px; font-weight: 720; }
+@keyframes segment-fill {
+  from { transform: scaleX(0); }
+}
 
 @media (min-width: 741px) and (min-height: 760px) {
   .field-panel { position: sticky; top: 12px; }
@@ -343,10 +396,12 @@ h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.1; letter-spacing: -.047e
 }
 @media (pointer: coarse) {
   .run-shortcut { display: none; }
-  .run-controls :is(button, select), #exam-check, .command-row button, .gallery-link, #gallery-back { min-height: 44px; }
+  .run-controls :is(button, select), #exam-check, .command-row button, .gallery-link, #gallery-back, #check-all { min-height: 44px; }
   .editor, .set-picker select { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mode-card, .primary, .gallery-card { transition: none; }
   .mode-card:active, .primary:active, .gallery-card:active { transform: none; }
+  .field-progress-track span { transition: none; }
+  .suite-progress-track [data-state] { animation: none; }
 }
