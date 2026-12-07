@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#202D85">
   <title>Робот · тренажёр ОГЭ по информатике для 9 класса</title>
-  <link rel="stylesheet" href="styles.css?v=389ed48">
+  <link rel="stylesheet" href="styles.css?v=b4b64d2">
   <script defer src="robot.js"></script>
-  <script defer src="fields.js?v=47ac8a0"></script>
+  <script defer src="fields.js?v=e78ccb4"></script>
   <script defer src="modes.js"></script>
   <script defer src="board.js?v=9e52fdd"></script>
-  <script defer src="app.js?v=46184f6"></script>
+  <script defer src="training-progress.js?v=ddeaf52"></script>
+  <script defer src="victory.js?v=e80bcfa"></script>
+  <script defer src="app.js?v=0d0c9a7"></script>
 </head>
 <body data-mode="menu">
   <header class="topbar">
@@ -56,6 +58,15 @@
       <div class="page-heading">
         <h1 id="gallery-title" tabindex="-1">Галерея заданий</h1>
         <button type="button" id="gallery-back"><span aria-hidden="true">←</span> Назад</button>
+      </div>
+      <div class="gallery-controls">
+        <label for="gallery-mode">Режим</label>
+        <select id="gallery-mode">
+          <option value="easy">Просто</option>
+          <option value="type">Печатай</option>
+          <option value="exam">ОГЭ</option>
+        </select>
+        <p id="gallery-summary" role="status"></p>
       </div>
       <div class="gallery-grid" id="gallery-grid"></div>
     </section>
@@ -184,5 +195,17 @@
       </div>
     </div>
   </main>
+  <dialog id="victory" class="victory" aria-labelledby="victory-title" aria-describedby="victory-description">
+    <div class="victory-particles" aria-hidden="true"></div>
+    <div class="victory-message">
+      <canvas class="victory-trophy" width="30" height="25" aria-hidden="true"></canvas>
+      <p class="victory-mode" id="victory-mode"></p>
+      <h2 id="victory-title"></h2>
+      <p id="victory-description"></p>
+      <form method="dialog">
+        <button type="submit" class="primary" autofocus>Продолжить <span aria-hidden="true">→</span></button>
+      </form>
+    </div>
+  </dialog>
 </body>
 </html>

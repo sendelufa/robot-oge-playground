@@ -16,7 +16,9 @@
   const trainer = byId("trainer");
   const gallery = byId("gallery");
   const galleryGrid = byId("gallery-grid");
+  const galleryMode = byId("gallery-mode");
   const modeNav = byId("mode-nav");
+  const modeCards = new Map(Array.from(document.querySelectorAll("[data-mode-choice]"), card => [card.dataset.modeChoice, card]));
   const practiceControls = document.querySelectorAll("[data-practice-only]");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const paintEffects = new Map();
@@ -24,10 +26,9 @@
   let gallerySelection = false;
   let movement = null;
   let animationFrame = null;
-  const drafts = new Map();
   let mode = "menu";
   let lastModeCard;
-  let activeSet;
+  let activeSet = sets[0];
   let variant = 0;
   let field;
   let execution = null;
@@ -66,9 +67,8 @@
     let passed = 0;
     const segments = Array.from({ length: total }, (_, index) => {
       const segment = document.createElement("span");
-      const result = results?.[index];
-      if (result) {
-        const success = result.status === "passed";
+      if (results) {
+        const success = results[index];
         if (success) passed++;
         segment.dataset.state = success ? "passed" : "failed";
         segment.style.setProperty("--reveal-delay", `${index * 30}ms`);
@@ -193,16 +193,17 @@
   }
 
   function showSet(set) {
-    if (set === activeSet) return;
-    if (activeSet) drafts.set(activeSet, { source: editor.value, variant });
     activeSet = set;
-    const draft = drafts.get(set);
-    editor.value = draft?.source ?? "";
+    TrainingProgress.selectTask(mode, set.id);
+    const draft = TrainingProgress.load(mode, set.id);
+    editor.value = typeof draft.source === "string" ? draft.source.slice(0, editor.maxLength) : "";
     editor.setSelectionRange(editor.value.length, editor.value.length);
     editor.scrollLeft = 0;
     updateLines();
-    showSuiteProgress();
-    showField(draft?.variant ?? 0);
+    const outcomes = draft.outcomes;
+    showSuiteProgress(Array.isArray(outcomes) && outcomes.length === set.layouts.length ? outcomes : null);
+    const savedVariant = draft.variant;
+    showField(Number.isInteger(savedVariant) && savedVariant >= 0 && savedVariant < set.layouts.length ? savedVariant : 0);
 
     byId("task-title").textContent = set.title ?? set.label;
     byId("task-target").textContent = set.target;
@@ -210,7 +211,8 @@
     setSelect.selectedIndex = sets.indexOf(set);
   }
 
-  function showMode(selected, card) {
+  function showMode(selected, card, task) {
+    const savedTask = TrainingProgress.lastTask(selected);
     mode = selected;
     lastModeCard = card;
     const exam = mode === "exam";
@@ -224,7 +226,7 @@
     editor.placeholder = "Напишите программу";
     if (mode === "easy") editor.setAttribute("aria-describedby", "editor-hint");
     else editor.removeAttribute("aria-describedby");
-    showField(variant);
+    showSet(task ?? sets.find(set => set.id === savedTask) ?? activeSet);
     if (gallery.hidden) focusTop(byId("task-title"));
   }
 
@@ -256,10 +258,8 @@
     if (browsing) {
       if (timer !== null) toggleRun();
       stopEffects();
-      galleryCards.forEach((card, index) => {
-        if (sets[index] === activeSet && mode !== "menu") card.setAttribute("aria-current", "true");
-        else card.removeAttribute("aria-current");
-      });
+      if (mode !== "menu") galleryMode.value = mode;
+      renderGalleryProgress();
     }
     renderView();
     if (browsing) focusTop(byId("gallery-title"));
@@ -287,6 +287,19 @@
     }
   }
 
+  function renderGalleryProgress() {
+    let passed = 0;
+    for (const { card, set, badge } of galleryCards) {
+      const { verdict } = TrainingProgress.load(galleryMode.value, set.id);
+      if (verdict === "passed") passed++;
+      badge.dataset.state = verdict === "passed" || verdict === "failed" ? verdict : "unchecked";
+      badge.textContent = verdict === "passed" ? "✓ Пройдено" : verdict === "failed" ? "× Не пройдено" : "Не проверено";
+      if (galleryMode.value === mode && set === activeSet) card.setAttribute("aria-current", "true");
+      else card.removeAttribute("aria-current");
+    }
+    byId("gallery-summary").textContent = `Пройдено ${passed} из ${sets.length} заданий`;
+  }
+
   function createGallery() {
     const previews = new Map();
     const previewObserver = new ResizeObserver(entries => {
@@ -309,17 +322,20 @@
       const name = document.createElement("span");
       name.className = "gallery-name";
       name.textContent = set.label;
+      const badge = document.createElement("span");
+      badge.className = "gallery-status";
       preview.append(thumbnail, number);
-      card.append(preview, name);
+      card.append(preview, name, badge);
       galleryGrid.append(card);
-      galleryCards.push(card);
+      galleryCards.push({ card, set, badge });
 
       const firstField = makeField(0, set);
       previews.set(thumbnail, { field: firstField, camera: BoardView.cameraFor(firstField, 7) });
       previewObserver.observe(thumbnail);
       card.addEventListener("click", () => {
-        showSet(set);
-        if (mode === "menu") showMode("easy", byId("mode-picker").querySelector('[data-mode-choice="easy"]'));
+        const selected = galleryMode.value;
+        if (mode !== selected) showMode(selected, modeCards.get(selected), set);
+        else if (activeSet !== set) showSet(set);
         gallerySelection = true;
         closeGallery();
       });
@@ -413,30 +429,46 @@
     const results = program ? activeSet.layouts.map((_, index) =>
       Robot.finish(Robot.createRun(program, makeField(index, activeSet))),
     ) : [];
+    const outcomes = program ? results.map(result => result.status === "passed") : null;
+    const passed = outcomes?.every(Boolean) ?? false;
+    const previous = TrainingProgress.load(mode, activeSet.id);
+    TrainingProgress.save(mode, activeSet.id, {
+      source: editor.value,
+      verdict: passed ? "passed" : "failed",
+      outcomes: mode === "exam" ? null : outcomes,
+    });
     if (mode === "exam") {
-      const passed = program !== null && results.every(result => result.status === "passed");
       byId("exam-status").textContent = passed ? "Пройдено" : "Не пройдено";
-      return;
-    }
-    if (!program) {
+    } else if (!program) {
       suiteStatus.textContent = "Исправьте программу и проверьте снова";
       suiteStatus.dataset.state = "error";
-      return;
-    }
-    const firstFailure = results.findIndex(result => result.status !== "passed");
-    if (firstFailure >= 0) showField(firstFailure);
-    execution = results[variant];
-    highlight(execution.last.line, ["collision", "limit"].includes(execution.status));
-    updateBoard();
-    showSuiteProgress(results);
-    if (firstFailure < 0) {
-      setStatus("Вариант пройден", "Алгоритм завершился и закрасил все нужные клетки.", "success");
     } else {
-      setStatus(`Вариант ${variant + 1} не пройден`, failureDetail(execution), "error");
+      const firstFailure = outcomes.indexOf(false);
+      if (firstFailure >= 0) showField(firstFailure);
+      execution = results[variant];
+      highlight(execution.last.line, ["collision", "limit"].includes(execution.status));
+      updateBoard();
+      showSuiteProgress(outcomes);
+      if (passed) {
+        setStatus("Вариант пройден", "Алгоритм завершился и закрасил все нужные клетки.", "success");
+      } else {
+        setStatus(`Вариант ${variant + 1} не пройден`, failureDetail(execution), "error");
+      }
+    }
+    if (passed && previous.verdict !== "passed") {
+      Victory.show({
+        modeName: byId("mode-name").textContent,
+        taskName: activeSet.label,
+        complete: sets.every(set => TrainingProgress.load(mode, set.id).verdict === "passed"),
+      });
     }
   }
 
   function changed() {
+    const previous = TrainingProgress.load(mode, activeSet.id);
+    if (previous.source !== editor.value) {
+      TrainingProgress.save(mode, activeSet.id, { source: editor.value, outcomes: null });
+    }
     updateLines();
     if (suiteStatus.hasAttribute("data-state")) showSuiteProgress();
     reset();
@@ -485,13 +517,20 @@
   byId("menu-gallery").addEventListener("click", openGallery);
   byId("trainer-gallery").addEventListener("click", openGallery);
   byId("gallery-back").addEventListener("click", closeGallery);
+  galleryMode.addEventListener("change", renderGalleryProgress);
+  window.addEventListener("storage", () => {
+    if (!gallery.hidden) renderGalleryProgress();
+  });
   window.addEventListener("hashchange", syncRoute);
   reducedMotion.addEventListener("change", () => {
     stopEffects();
     draw();
   });
   setSelect.addEventListener("change", () => showSet(sets[setSelect.selectedIndex]));
-  byId("next-field").addEventListener("click", () => showField((variant + 1) % activeSet.layouts.length));
+  byId("next-field").addEventListener("click", () => {
+    showField((variant + 1) % activeSet.layouts.length);
+    TrainingProgress.save(mode, activeSet.id, { variant });
+  });
   byId("step").addEventListener("click", () => {
     pause();
     if (ready()) advance();
@@ -512,7 +551,6 @@
     const button = event.target.closest("button");
     if (button) insertCommand(button);
   });
-  showSet(sets[0]);
   createGallery();
   syncRoute();
   new ResizeObserver(() => draw()).observe(canvas);
