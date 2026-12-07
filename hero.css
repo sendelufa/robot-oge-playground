@@ -39,14 +39,42 @@
   aspect-ratio: var(--art-ratio);
   overflow: hidden;
 }
-.hero-art img {
-  position: absolute;
+.hero-art canvas {
   display: block;
-  height: auto;
-  max-width: none;
+  width: 100%;
+  height: 100%;
 }
-.hero-portrait[data-locked="true"] .hero-art,
-.hero-stage:disabled .hero-art { filter: grayscale(1); opacity: .46; }
+.hero-portrait[data-locked="true"],
+.hero-stage:disabled .hero-stage-illustration {
+  background:
+    linear-gradient(#527bc022 1px, transparent 1px) 50% 50% / 24px 24px,
+    linear-gradient(90deg, #527bc022 1px, transparent 1px) 50% 50% / 24px 24px,
+    var(--console-dark);
+}
+.hero-lock {
+  --lock-size: 30px;
+  position: relative;
+  display: block;
+  width: var(--lock-size);
+  aspect-ratio: 1;
+  color: var(--ice-line);
+}
+.hero-portrait .hero-lock { --lock-size: 64px; }
+.hero-lock::before {
+  content: "";
+  position: absolute;
+  inset: 5% 21% 42%;
+  border: max(2px, calc(var(--lock-size) * .09)) solid currentColor;
+  border-radius: 35% 35% 0 0;
+}
+.hero-lock::after {
+  content: "";
+  position: absolute;
+  inset: 46% 5% 5%;
+  background:
+    linear-gradient(var(--console-dark), var(--console-dark)) center / 15% 40% no-repeat,
+    currentColor;
+}
 .hero-profile-copy {
   align-self: center;
   padding: clamp(14px, 4vw, 46px);
@@ -82,13 +110,13 @@
 .hero-stage:disabled { opacity: 1; background: #192359; border-color: var(--field-grid); }
 .hero-stage:is(:hover, [aria-pressed="true"]):not(:disabled) { border-color: var(--ice-bright); }
 .hero-stage-illustration {
+  --art-height: 150px;
   display: grid;
   place-items: center;
   min-width: 0;
-  min-height: 119px;
+  min-height: var(--art-height);
   background: var(--console-dark);
 }
-.hero-stage-illustration .hero-art { --art-height: 150px; }
 .hero-stage-name, .hero-stage-state { margin-inline: 3px; }
 .hero-stage-name { font-size: 13px; overflow-wrap: anywhere; }
 .hero-stage-state { color: var(--ice-bright); font-size: 11px; }
@@ -148,7 +176,7 @@
 }
 @media (max-width: 360px) {
   .hero-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero-stage-illustration .hero-art { --art-height: 126px; }
+  .hero-stage-illustration { --art-height: 126px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .victory-outfit-art, .victory-outfit-art .hero-art { animation: none; }

@@ -2,8 +2,7 @@
 
 const Hero = (() => {
   const imagePath = "assets/ice-cartographer.webp";
-  const imageWidth = 1536;
-  const imageHeight = 1024;
+  let sheet;
   const phases = [
     { title: "Следопыт", outfits: [
       ["Первый выход", [216, 0, 157, 309]],
@@ -29,10 +28,26 @@ const Hero = (() => {
   const earnedCount = () => sets.filter(set => TrainingProgress.hasHeroReward(set.id)).length;
   const stages = [];
   const cards = [];
+  const phaseTitles = [];
   const portrait = document.getElementById("hero-portrait");
   const progress = document.getElementById("hero-progress");
   const phaseList = document.getElementById("hero-phases");
   const track = [];
+
+  function loadSheet() {
+    const image = new Image();
+    image.src = imagePath;
+    return image.decode().then(() => image).catch(() => {
+      sheet = undefined;
+    });
+  }
+
+  function lock() {
+    const icon = document.createElement("span");
+    icon.className = "hero-lock";
+    icon.setAttribute("aria-hidden", "true");
+    return icon;
+  }
 
   function art(stage) {
     const [x, y, width, height] = stage.crop;
@@ -40,28 +55,28 @@ const Hero = (() => {
     frame.className = "hero-art";
     frame.style.setProperty("--art-ratio", width / height);
     if (stage.mask) frame.style.clipPath = stage.mask;
-    const image = document.createElement("img");
-    image.alt = "";
-    image.decoding = "async";
-    image.draggable = false;
-    image.style.width = `${100 * imageWidth / width}%`;
-    image.style.left = `${-100 * x / width}%`;
-    image.style.top = `${-100 * y / height}%`;
-    image.src = imagePath;
-    frame.append(image);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    frame.append(canvas);
+    sheet ??= loadSheet();
+    sheet.then(image => {
+      if (image) canvas.getContext("2d").drawImage(image, x, y, width, height, 0, 0, width, height);
+    });
     return frame;
   }
 
-  function inspect(stage, locked = false) {
+  function inspect(stage) {
     const title = document.getElementById("hero-outfit-name");
     const phase = document.getElementById("hero-outfit-phase");
-    portrait.replaceChildren(art(stage));
-    portrait.dataset.locked = locked;
-    title.textContent = locked ? "Первый образ ещё впереди" : stage.title;
-    phase.textContent = locked
-      ? "Пройди все варианты любого задания, чтобы открыть первый образ."
-      : `Ступень ${stage.rank} · ${stage.phase}`;
-    for (const [index, card] of cards.entries()) card.setAttribute("aria-pressed", String(!locked && index + 1 === stage.rank));
+    portrait.replaceChildren(stage ? art(stage) : lock());
+    portrait.dataset.locked = !stage;
+    title.textContent = stage ? stage.title : "Первый образ ещё впереди";
+    phase.textContent = stage
+      ? `Ступень ${stage.rank} · ${stage.phase}`
+      : "Пройди все варианты любого задания, чтобы открыть первый образ.";
+    for (const [index, card] of cards.entries()) card.setAttribute("aria-pressed", String(index + 1 === stage?.rank));
   }
 
   function render() {
@@ -70,13 +85,20 @@ const Hero = (() => {
     progress.setAttribute("aria-valuemax", total);
     progress.setAttribute("aria-valuenow", earned);
     document.getElementById("hero-summary").textContent = `${earned} из ${total} образов`;
-    for (const [index, card] of cards.entries()) {
-      const unlocked = index < earned;
-      card.disabled = !unlocked;
-      card.querySelector(".hero-stage-state").textContent = unlocked ? "Открыто" : "Закрыто";
-      track[index].classList.toggle("earned", unlocked);
+    for (const [index, { heading, title, firstRank }] of phaseTitles.entries()) {
+      heading.textContent = earned >= firstRank ? title : `Фаза ${index + 1}`;
     }
-    inspect(stages[Math.max(0, earned - 1)], earned === 0);
+    for (const [index, card] of cards.entries()) {
+      const locked = index >= earned;
+      if (card.disabled === locked) continue;
+      const stage = stages[index];
+      card.disabled = locked;
+      card.querySelector(".hero-stage-illustration").replaceChildren(locked ? lock() : art(stage));
+      card.querySelector(".hero-stage-name").textContent = locked ? `Ступень ${stage.rank}` : `${stage.rank}. ${stage.title}`;
+      card.querySelector(".hero-stage-state").textContent = locked ? "Закрыто" : "Открыто";
+      track[index].classList.toggle("earned", !locked);
+    }
+    inspect(stages[earned - 1]);
   }
 
   function setup() {
@@ -91,7 +113,7 @@ const Hero = (() => {
       const section = document.createElement("section");
       section.className = "hero-phase";
       const heading = document.createElement("h2");
-      heading.textContent = phase.title;
+      phaseTitles.push({ heading, title: phase.title, firstRank: stages.length + 1 });
       const row = document.createElement("div");
       row.className = "hero-stages";
       for (const [title, crop, mask] of phase.outfits) {
@@ -104,12 +126,13 @@ const Hero = (() => {
         card.disabled = true;
         const state = document.createElement("span");
         state.className = "hero-stage-state";
+        state.textContent = "Закрыто";
         const label = document.createElement("span");
         label.className = "hero-stage-name";
-        label.textContent = `${rank}. ${title}`;
+        label.textContent = `Ступень ${rank}`;
         const illustration = document.createElement("span");
         illustration.className = "hero-stage-illustration";
-        illustration.append(art(stage));
+        illustration.append(lock());
         card.append(illustration, label, state);
         card.addEventListener("click", () => {
           inspect(stage);
