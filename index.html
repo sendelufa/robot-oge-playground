@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#202D85">
   <title>Робот · тренажёр ОГЭ по информатике для 9 класса</title>
-  <link rel="stylesheet" href="styles.css?v=35efab0">
+  <link rel="stylesheet" href="styles.css?v=fd946ef">
   <script defer src="robot.js"></script>
   <script defer src="fields.js?v=47ac8a0"></script>
   <script defer src="modes.js"></script>
-  <script defer src="app.js?v=367cd21"></script>
+  <script defer src="board.js?v=9e52fdd"></script>
+  <script defer src="app.js?v=3c45f20"></script>
 </head>
 <body data-mode="menu">
   <header class="topbar">
@@ -28,7 +29,10 @@
 
   <main>
     <section class="mode-picker" id="mode-picker" aria-labelledby="mode-title">
-      <h1 id="mode-title">Выбери режим</h1>
+      <div class="page-heading">
+        <h1 id="mode-title">Выбери режим</h1>
+        <a class="gallery-link" id="menu-gallery" href="#gallery">Галерея заданий <span aria-hidden="true">→</span></a>
+      </div>
       <div class="mode-grid">
         <button type="button" class="mode-card" data-mode-choice="easy" aria-labelledby="easy-name" aria-describedby="easy-detail">
           <span class="mode-art" aria-hidden="true"><canvas width="36" height="24"></canvas><i></i></span>
@@ -48,6 +52,14 @@
       </div>
     </section>
 
+    <section class="task-gallery" id="gallery" aria-labelledby="gallery-title" hidden>
+      <div class="page-heading">
+        <h1 id="gallery-title" tabindex="-1">Галерея заданий</h1>
+        <button type="button" id="gallery-back"><span aria-hidden="true">←</span> Назад</button>
+      </div>
+      <div class="gallery-grid" id="gallery-grid"></div>
+    </section>
+
     <div id="trainer" hidden>
       <section class="task" aria-labelledby="task-title">
         <div>
@@ -58,6 +70,7 @@
         <div class="set-picker">
           <label for="set-select">Задание</label>
           <select id="set-select"></select>
+          <a class="gallery-link" id="trainer-gallery" href="#gallery">Галерея заданий <span aria-hidden="true">→</span></a>
         </div>
       </section>
 

@@ -10,28 +10,16 @@
   const setSelect = byId("set-select");
   const menu = byId("mode-picker");
   const trainer = byId("trainer");
+  const gallery = byId("gallery");
+  const galleryGrid = byId("gallery-grid");
   const modeNav = byId("mode-nav");
   const practiceControls = document.querySelectorAll("[data-practice-only]");
-  const theme = getComputedStyle(document.documentElement);
-  const color = name => theme.getPropertyValue(`--${name}`).trim();
-  const fieldColors = {
-    cell: color("field-cell"),
-    grid: color("field-grid"),
-    target: color("field-target"),
-    wall: color("console-text"),
-    error: color("field-error"),
-    amber: color("arcade-amber"),
-    jade: color("arcade-jade"),
-    rust: color("arcade-rust"),
-    blue: color("arcade-blue"),
-  };
-  const robotPixels = [
-    [6, 0, 3, 2, "rust"], [7, 2, 1, 2, "rust"],
-    [1, 4, 13, 9, "rust"], [0, 6, 15, 5, "rust"],
-    [2, 5, 11, 7, "jade"], [1, 7, 13, 4, "jade"],
-    [3, 6, 9, 5, "amber"], [4, 7, 2, 2, "blue"], [9, 7, 2, 2, "blue"],
-    [6, 10, 3, 1, "rust"], [2, 13, 3, 2, "rust"], [10, 13, 3, 2, "rust"],
-  ];
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const paintEffects = new Map();
+  const galleryCards = [];
+  let gallerySelection = false;
+  let movement = null;
+  let animationFrame = null;
   const drafts = new Map();
   let mode = "menu";
   let lastModeCard;
@@ -54,15 +42,6 @@
     highlighted = line ? lines.children[Math.min(lines.children.length, line) - 1] : null;
     if (!highlighted) return;
     highlighted.classList.add(error ? "error" : "active");
-    const position = highlighted.offsetTop;
-    if (position < editor.scrollTop || position + 25 > editor.scrollTop + editor.clientHeight) {
-      editor.scrollTop = Math.max(0, position - editor.clientHeight / 2);
-      syncGutter();
-    }
-  }
-
-  function syncGutter() {
-    lines.style.transform = `translateY(${-editor.scrollTop}px)`;
   }
 
   function updateLines() {
@@ -74,8 +53,8 @@
         row.textContent = index + 1;
         return row;
       }));
+      editor.parentElement.style.setProperty("--program-lines", count);
     }
-    syncGutter();
   }
 
   function setTimer() {
@@ -93,137 +72,43 @@
     updateRunButton();
   }
 
-  function cameraFor(field) {
-    let [minX, minY] = field.start;
-    let maxX = minX + 1;
-    let maxY = minY + 1;
-    function include(x, y, width, height) {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x + width);
-      maxY = Math.max(maxY, y + height);
+  function draw(time = performance.now()) {
+    if (!camera || trainer.hidden) return;
+    if (movement && time >= movement.start + movement.duration) movement = null;
+    const sprays = [];
+    for (const [key, spray] of paintEffects) {
+      const progress = (time - spray.start) / spray.duration;
+      if (progress >= 1) paintEffects.delete(key);
+      else sprays.push({ ...spray, progress: Math.max(0, progress) });
     }
-    for (const wall of field.walls) {
-      const [axis, x, y] = wallCoordinates(wall);
-      include(x, y, Number(axis === "h"), Number(axis === "v"));
+    const position = execution ? [execution.x, execution.y] : field.start;
+    if (movement) {
+      const progress = Math.max(0, (time - movement.start) / movement.duration);
+      const eased = 1 - (1 - progress) ** 2;
+      position[0] = movement.x + (position[0] - movement.x) * eased;
+      position[1] = movement.y + (position[1] - movement.y) * eased;
     }
-    for (const target of field.targets) {
-      const [x, y] = target.split(",").map(Number);
-      include(x, y, 1, 1);
+    BoardView.draw(canvas, field, camera, { position, painted: execution?.painted, hit: execution?.hit, sprays });
+    if ((movement || paintEffects.size) && animationFrame === null) {
+      animationFrame = requestAnimationFrame(timestamp => {
+        animationFrame = null;
+        draw(timestamp);
+      });
     }
-    const cols = Math.max(10, maxX - minX + 3);
-    const rows = Math.max(10, maxY - minY + 2);
-    return { x: Math.floor((maxX + minX - cols) / 2), y: Math.floor((maxY + minY - rows) / 2), cols, rows };
   }
 
-  function wallCoordinates(wall) {
-    const [axis, x, y] = wall.split(",");
-    return [axis, Number(x), Number(y)];
+  function stopEffects() {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+    movement = null;
+    paintEffects.clear();
   }
 
-  function draw() {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    if (!width || !height || !camera) return;
-    const pixelRatio = window.devicePixelRatio || 1;
-    const pixelWidth = Math.round(width * pixelRatio);
-    const pixelHeight = Math.round(height * pixelRatio);
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
-    }
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+  function updateBoard() {
+    draw();
     const [rx, ry] = execution ? [execution.x, execution.y] : field.start;
-    const { cols, rows } = camera;
-    const cell = Math.min((width - 20) / cols, (height - 20) / rows);
-    const left = (width - cell * cols) / 2;
-    const top = (height - cell * rows) / 2;
-    const pointX = x => left + (x - camera.x) * cell;
-    const pointY = y => top + (y - camera.y) * cell;
-    const onBoard = (x, y) => x >= camera.x && x < camera.x + cols && y >= camera.y && y < camera.y + rows;
-    const segment = (x, y, endX, endY) => {
-      ctx.moveTo(pointX(x), pointY(y));
-      ctx.lineTo(pointX(endX), pointY(endY));
-    };
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(left, top, cell * cols, cell * rows);
-    ctx.clip();
-    ctx.fillStyle = fieldColors.cell;
-    ctx.fillRect(left, top, cell * cols, cell * rows);
     const painted = execution?.painted;
-    ctx.fillStyle = fieldColors.jade;
-    for (const value of painted ?? []) {
-      const [x, y] = value.split(",").map(Number);
-      if (onBoard(x, y)) ctx.fillRect(pointX(x), pointY(y), cell, cell);
-    }
-
-    const inset = Math.min(3, cell * .15);
-    ctx.fillStyle = fieldColors.target;
-    ctx.strokeStyle = fieldColors.amber;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
-    for (const value of field.targets) {
-      const [x, y] = value.split(",").map(Number);
-      if (!onBoard(x, y)) continue;
-      const px = pointX(x);
-      const py = pointY(y);
-      if (painted?.has(value)) continue;
-      ctx.fillRect(px, py, cell, cell);
-      ctx.strokeRect(px + inset, py + inset, cell - inset * 2, cell - inset * 2);
-    }
-    ctx.setLineDash([]);
-
-    if (field.markedTarget) {
-      const [x, y] = field.markedTarget;
-      ctx.fillStyle = painted?.has(`${x},${y}`) ? fieldColors.blue : fieldColors.amber;
-      ctx.font = `700 ${Math.round(cell * .49)}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("X", pointX(x + .5), pointY(y + .5));
-    }
-
-    ctx.strokeStyle = fieldColors.grid;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = camera.x; x <= camera.x + cols; x++) segment(x, camera.y, x, camera.y + rows);
-    for (let y = camera.y; y <= camera.y + rows; y++) segment(camera.x, y, camera.x + cols, y);
-    ctx.stroke();
-    ctx.lineWidth = Math.max(2.4, cell * .12);
-    ctx.lineCap = "square";
-    ctx.strokeStyle = fieldColors.wall;
-    ctx.beginPath();
-    for (const wall of field.walls) {
-      const [axis, x, y] = wallCoordinates(wall);
-      segment(x, y, x + Number(axis === "h"), y + Number(axis === "v"));
-    }
-    if (field.leftwardWall && camera.x < field.leftwardWall.x) {
-      const { x, y } = field.leftwardWall;
-      segment(camera.x, y, x, y);
-    }
-    ctx.stroke();
-    if (execution?.hit) {
-      const [axis, x, y] = wallCoordinates(execution.hit);
-      ctx.strokeStyle = fieldColors.error;
-      ctx.beginPath();
-      segment(x, y, x + Number(axis === "h"), y + Number(axis === "v"));
-      ctx.stroke();
-    }
-
-    const idealPixel = cell * .76 * pixelRatio / 15;
-    const pixel = (Math.floor(idealPixel) || idealPixel) / pixelRatio;
-    const spriteX = Math.round((pointX(rx + .5) - 7.5 * pixel) * pixelRatio) / pixelRatio;
-    const spriteY = Math.round((pointY(ry + .5) - 7.5 * pixel) * pixelRatio) / pixelRatio;
-    for (const [x, y, w, h, shade] of robotPixels) {
-      ctx.fillStyle = execution?.hit && shade === "jade" ? fieldColors.error : fieldColors[shade];
-      ctx.fillRect(spriteX + x * pixel, spriteY + y * pixel, w * pixel, h * pixel);
-    }
-    ctx.restore();
-
-    const offscreen = !onBoard(rx, ry);
+    const offscreen = rx < camera.x || rx >= camera.x + camera.cols || ry < camera.y || ry >= camera.y + camera.rows;
     const positionAndGoal = `Робот (${rx}, ${ry}). Нужно закрасить клеток: ${field.targets.size}.`;
     canvas.setAttribute("aria-label", mode === "exam"
       ? `Стартовое поле. ${positionAndGoal}`
@@ -234,7 +119,8 @@
   function reset() {
     pause();
     execution = null;
-    camera = cameraFor(field);
+    stopEffects();
+    camera = BoardView.cameraFor(field);
     highlight(null);
     if (mode === "exam") {
       byId("exam-status").textContent = "";
@@ -243,7 +129,7 @@
         ? "Запустите программу или выполните её по шагам."
         : "Начните с команды движения или закраски.");
     }
-    draw();
+    updateBoard();
   }
 
   function showField(nextVariant) {
@@ -260,7 +146,7 @@
     const draft = drafts.get(set);
     editor.value = draft?.source ?? "";
     editor.setSelectionRange(editor.value.length, editor.value.length);
-    editor.scrollTop = 0;
+    editor.scrollLeft = 0;
     updateLines();
     showField(draft?.variant ?? 0);
 
@@ -275,9 +161,7 @@
     lastModeCard = card;
     const exam = mode === "exam";
     document.body.dataset.mode = mode;
-    menu.hidden = true;
-    trainer.hidden = false;
-    modeNav.hidden = false;
+    renderView();
     byId("mode-name").textContent = card.querySelector("strong").textContent;
     for (const control of practiceControls) control.hidden = exam;
     byId("palette").hidden = mode !== "easy";
@@ -287,19 +171,105 @@
     if (mode === "easy") editor.setAttribute("aria-describedby", "editor-hint");
     else editor.removeAttribute("aria-describedby");
     showField(variant);
-    byId("task-title").focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    if (gallery.hidden) focusTop(byId("task-title"));
   }
 
   function showMenu() {
     pause();
+    stopEffects();
     mode = "menu";
     document.body.dataset.mode = mode;
-    trainer.hidden = true;
-    modeNav.hidden = true;
-    menu.hidden = false;
-    lastModeCard?.focus({ preventScroll: true });
+    renderView();
+    focusTop(lastModeCard);
+  }
+
+  function focusTop(element) {
+    element?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+  }
+
+  function renderView() {
+    const browsing = location.hash === "#gallery";
+    gallery.hidden = !browsing;
+    menu.hidden = browsing || mode !== "menu";
+    trainer.hidden = browsing || mode === "menu";
+    modeNav.hidden = trainer.hidden;
+  }
+
+  function syncRoute() {
+    const browsing = location.hash === "#gallery";
+    if (browsing === !gallery.hidden) return;
+    if (browsing) {
+      if (timer !== null) toggleRun();
+      stopEffects();
+      galleryCards.forEach((card, index) => {
+        if (sets[index] === activeSet && mode !== "menu") card.setAttribute("aria-current", "true");
+        else card.removeAttribute("aria-current");
+      });
+    }
+    renderView();
+    if (browsing) focusTop(byId("gallery-title"));
+    else {
+      draw();
+      const returnTarget = gallerySelection ? "task-title" : mode === "menu" ? "menu-gallery" : "trainer-gallery";
+      gallerySelection = false;
+      focusTop(byId(returnTarget));
+    }
+  }
+
+  function openGallery(event) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    history.pushState({ openedGallery: true }, "", "#gallery");
+    syncRoute();
+  }
+
+  function closeGallery() {
+    if (history.state?.openedGallery) {
+      history.back();
+    } else {
+      history.replaceState(null, "", location.pathname + location.search);
+      syncRoute();
+    }
+  }
+
+  function createGallery() {
+    const previews = new Map();
+    const previewObserver = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        const { field: preview, camera: framing } = previews.get(target);
+        BoardView.draw(target, preview, framing);
+      }
+    });
+    sets.forEach((set, index) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "gallery-card";
+      const preview = document.createElement("span");
+      preview.className = "gallery-preview";
+      const thumbnail = document.createElement("canvas");
+      thumbnail.setAttribute("aria-hidden", "true");
+      const number = document.createElement("span");
+      number.className = "gallery-number";
+      number.textContent = `№ ${index + 1}`;
+      const name = document.createElement("span");
+      name.className = "gallery-name";
+      name.textContent = set.label;
+      preview.append(thumbnail, number);
+      card.append(preview, name);
+      galleryGrid.append(card);
+      galleryCards.push(card);
+
+      const firstField = makeField(0, set);
+      previews.set(thumbnail, { field: firstField, camera: BoardView.cameraFor(firstField, 7) });
+      previewObserver.observe(thumbnail);
+      card.addEventListener("click", () => {
+        showSet(set);
+        if (mode === "menu") showMode("easy", byId("mode-picker").querySelector('[data-mode-choice="easy"]'));
+        gallerySelection = true;
+        closeGallery();
+      });
+    });
   }
 
   function parsedProgram() {
@@ -331,8 +301,21 @@
   }
 
   function advance() {
+    const { x, y, count, painted } = execution;
+    const key = `${x},${y}`;
+    const fresh = !painted.has(key);
     const current = Robot.step(execution);
-    draw();
+    if (!reducedMotion.matches && execution.count !== count) {
+      const start = performance.now();
+      if (x !== execution.x || y !== execution.y) {
+        const duration = timer === null ? 145 : Math.min(145, Number(byId("speed").value) * .85);
+        movement = { x, y, start, duration };
+      }
+      if (current.word === "закрасить") {
+        paintEffects.set(key, { x, y, start, duration: 310, fresh });
+      }
+    }
+    updateBoard();
     highlight(current.line, ["collision", "limit"].includes(execution.status));
     switch (execution.status) {
       case "running": {
@@ -387,7 +370,7 @@
     if (firstFailure >= 0) showField(firstFailure);
     execution = results[variant];
     highlight(execution.last.line, ["collision", "limit"].includes(execution.status));
-    draw();
+    updateBoard();
     if (firstFailure < 0) {
       setStatus("Все варианты пройдены", `Успешно: ${passed} из ${results.length}.`, "success");
     } else {
@@ -440,6 +423,14 @@
   setSelect.append(...sets.map((set, index) => new Option(`${index + 1}. ${set.label}`)));
   connectModeMenu(showMode);
   byId("mode-back").addEventListener("click", showMenu);
+  byId("menu-gallery").addEventListener("click", openGallery);
+  byId("trainer-gallery").addEventListener("click", openGallery);
+  byId("gallery-back").addEventListener("click", closeGallery);
+  window.addEventListener("hashchange", syncRoute);
+  reducedMotion.addEventListener("change", () => {
+    stopEffects();
+    draw();
+  });
   setSelect.addEventListener("change", () => showSet(sets[setSelect.selectedIndex]));
   byId("next-field").addEventListener("click", () => showField((variant + 1) % activeSet.layouts.length));
   byId("step").addEventListener("click", () => {
@@ -450,7 +441,6 @@
   byId("check-all").addEventListener("click", checkAll);
   byId("exam-check").addEventListener("click", checkAll);
   runButton.addEventListener("click", toggleRun);
-  editor.addEventListener("scroll", syncGutter);
   editor.addEventListener("input", changed);
   editor.addEventListener("keydown", event => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -464,5 +454,7 @@
     if (button) insertCommand(button);
   });
   showSet(sets[0]);
-  new ResizeObserver(draw).observe(canvas);
+  createGallery();
+  syncRoute();
+  new ResizeObserver(() => draw()).observe(canvas);
 })();
