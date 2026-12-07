@@ -126,14 +126,14 @@
             <button type="button" class="plain" id="next-field" data-practice-only><span aria-hidden="true">⤨</span> Другой вариант</button>
           </div>
           <div class="board"><canvas id="board" role="img"></canvas></div>
-          <div class="field-info" data-practice-only>
+          <div class="field-info">
             <div class="legend" aria-label="Обозначения">
               <span><i class="legend-robot"></i> Робот</span>
               <span><i class="legend-wall"></i> Стена</span>
               <span><i class="legend-target"></i> Нужно закрасить</span>
-              <span><i class="legend-paint"></i> Закрашено</span>
+              <span data-practice-only><i class="legend-paint"></i> Закрашено</span>
             </div>
-            <p id="step-count">Шагов: 0</p>
+            <p id="step-count" data-practice-only>Шагов: 0</p>
           </div>
           <div class="result" id="result">
             <div class="result-text">

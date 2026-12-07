@@ -231,7 +231,6 @@ h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.1; letter-spacing: -.047e
 .result[data-tone="error"] { background: #fff0ed; border-color: #f4d8d1; color: #822e2e; }
 .result[data-tone="success"] { background: #e4f4e7; border-color: #c7e4ca; color: #235539; }
 [data-mode="exam"] .editor { margin-bottom: 16px; }
-[data-mode="exam"] .result { margin-top: 12px; }
 
 @media (max-width: 940px) {
   .topbar-inner, main { width: calc(100% - 40px); }

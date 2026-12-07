@@ -141,7 +141,7 @@
     ctx.strokeStyle = "#9e642e";
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
-    for (const value of mode === "exam" ? [] : field.targets) {
+    for (const value of field.targets) {
       const [x, y] = value.split(",").map(Number);
       if (!onBoard(x, y)) continue;
       const px = pointX(x);
@@ -194,10 +194,10 @@
     ctx.fillRect(x + size * .39, y + size * .66, size * .22, Math.max(1, size * .04));
     ctx.restore();
 
-    const position = `Робот (${rx}, ${ry}).`;
+    const positionAndGoal = `Робот (${rx}, ${ry}). Нужно закрасить клеток: ${field.targets.size}.`;
     canvas.setAttribute("aria-label", mode === "exam"
-      ? `Стартовое поле. ${position}`
-      : `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. ${position} Нужно закрасить клеток: ${field.targets.size}. Закрашено клеток: ${painted?.size ?? 0}.`);
+      ? `Стартовое поле. ${positionAndGoal}`
+      : `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. ${positionAndGoal} Закрашено клеток: ${painted?.size ?? 0}.`);
     byId("step-count").textContent = `Шагов: ${execution?.count ?? 0}`;
   }
 
@@ -341,7 +341,7 @@
   }
 
   function checkAll() {
-    reset();
+    if (mode !== "exam") reset();
     const program = parsedProgram();
     const results = program ? activeSet.layouts.map((_, index) =>
       Robot.finish(Robot.createRun(program, makeField(index, activeSet))),
