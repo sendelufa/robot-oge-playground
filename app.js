@@ -17,12 +17,16 @@
   const gallery = byId("gallery");
   const galleryGrid = byId("gallery-grid");
   const galleryMode = byId("gallery-mode");
+  const heroPage = byId("hero");
+  const secondaryPages = new Map([["#gallery", gallery], ["#hero", heroPage]]);
   const modeNav = byId("mode-nav");
   const modeCards = new Map(Array.from(document.querySelectorAll("[data-mode-choice]"), card => [card.dataset.modeChoice, card]));
   const practiceControls = document.querySelectorAll("[data-practice-only]");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const paintEffects = new Map();
   const galleryCards = [];
+  let visiblePage = "";
+  let returnLink;
   let gallerySelection = false;
   let movement = null;
   let animationFrame = null;
@@ -227,7 +231,7 @@
     if (mode === "easy") editor.setAttribute("aria-describedby", "editor-hint");
     else editor.removeAttribute("aria-describedby");
     showSet(task ?? sets.find(set => set.id === savedTask) ?? activeSet);
-    if (gallery.hidden) focusTop(byId("task-title"));
+    if (!trainer.hidden) focusTop(byId("task-title"));
   }
 
   function showMenu() {
@@ -245,41 +249,51 @@
   }
 
   function renderView() {
-    const browsing = location.hash === "#gallery";
-    gallery.hidden = !browsing;
-    menu.hidden = browsing || mode !== "menu";
-    trainer.hidden = browsing || mode === "menu";
+    for (const [hash, page] of secondaryPages) page.hidden = location.hash !== hash;
+    const onSecondaryPage = secondaryPages.has(location.hash);
+    menu.hidden = onSecondaryPage || mode !== "menu";
+    trainer.hidden = onSecondaryPage || mode === "menu";
     modeNav.hidden = trainer.hidden;
   }
 
   function syncRoute() {
-    const browsing = location.hash === "#gallery";
-    if (browsing === !gallery.hidden) return;
-    if (browsing) {
+    const nextPage = secondaryPages.has(location.hash) ? location.hash : "";
+    if (nextPage === visiblePage) return;
+    if (nextPage) {
       if (timer !== null) toggleRun();
       stopEffects();
-      if (mode !== "menu") galleryMode.value = mode;
+    }
+    if (nextPage === "#gallery") {
+      if (mode !== "menu" && visiblePage !== "#hero") galleryMode.value = mode;
       renderGalleryProgress();
     }
+    if (nextPage === "#hero") Hero.render();
+    visiblePage = nextPage;
     renderView();
-    if (browsing) focusTop(byId("gallery-title"));
-    else {
-      draw();
-      const returnTarget = gallerySelection ? "task-title" : mode === "menu" ? "menu-gallery" : "trainer-gallery";
-      gallerySelection = false;
-      focusTop(byId(returnTarget));
+    if (nextPage) {
+      focusTop(byId(nextPage === "#hero" ? "hero-title" : "gallery-title"));
+      return;
     }
+    draw();
+    const fallback = byId(mode === "menu" ? "menu-gallery" : "trainer-gallery");
+    focusTop(gallerySelection ? byId("task-title") : returnLink ?? fallback);
+    gallerySelection = false;
+    returnLink = undefined;
   }
 
-  function openGallery(event) {
+  function openSecondaryPage(event) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    history.pushState({ openedGallery: true }, "", "#gallery");
+    const link = event.currentTarget;
+    const dialog = link.closest("dialog");
+    if (dialog?.open) dialog.close();
+    if (!visiblePage) returnLink = dialog ? byId(mode === "exam" ? "exam-check" : "check-all") : link;
+    history.pushState({ secondaryPage: true }, "", link.hash);
     syncRoute();
   }
 
-  function closeGallery() {
-    if (history.state?.openedGallery) {
+  function closeSecondaryPage() {
+    if (history.state?.secondaryPage || history.state?.openedGallery) {
       history.back();
     } else {
       history.replaceState(null, "", location.pathname + location.search);
@@ -337,7 +351,7 @@
         if (mode !== selected) showMode(selected, modeCards.get(selected), set);
         else if (activeSet !== set) showSet(set);
         gallerySelection = true;
-        closeGallery();
+        closeSecondaryPage();
       });
     });
   }
@@ -455,11 +469,13 @@
         setStatus(`Вариант ${variant + 1} не пройден`, failureDetail(execution), "error");
       }
     }
-    if (passed && previous.verdict !== "passed") {
+    const unlock = passed ? Hero.unlock(activeSet.id) : null;
+    if (passed && (previous.verdict !== "passed" || unlock)) {
       Victory.show({
         modeName: byId("mode-name").textContent,
         taskName: activeSet.label,
         complete: sets.every(set => TrainingProgress.load(mode, set.id).verdict === "passed"),
+        unlock,
       });
     }
   }
@@ -514,12 +530,12 @@
   setSelect.append(...sets.map((set, index) => new Option(`${index + 1}. ${set.label}`)));
   connectModeMenu(showMode);
   byId("mode-back").addEventListener("click", showMenu);
-  byId("menu-gallery").addEventListener("click", openGallery);
-  byId("trainer-gallery").addEventListener("click", openGallery);
-  byId("gallery-back").addEventListener("click", closeGallery);
+  for (const link of document.querySelectorAll("[data-page-link]")) link.addEventListener("click", openSecondaryPage);
+  for (const back of document.querySelectorAll("[data-page-back]")) back.addEventListener("click", closeSecondaryPage);
   galleryMode.addEventListener("change", renderGalleryProgress);
   window.addEventListener("storage", () => {
     if (!gallery.hidden) renderGalleryProgress();
+    if (!heroPage.hidden) Hero.render();
   });
   window.addEventListener("hashchange", syncRoute);
   reducedMotion.addEventListener("change", () => {
@@ -552,6 +568,7 @@
     if (button) insertCommand(button);
   });
   createGallery();
+  Hero.setup();
   syncRoute();
   new ResizeObserver(() => draw()).observe(canvas);
 })();

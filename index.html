@@ -6,13 +6,15 @@
   <meta name="theme-color" content="#202D85">
   <title>Робот · тренажёр ОГЭ по информатике для 9 класса</title>
   <link rel="stylesheet" href="styles.css?v=1c2af30">
+  <link rel="stylesheet" href="hero.css?v=5514611">
   <script defer src="robot.js"></script>
   <script defer src="fields.js?v=e78ccb4"></script>
   <script defer src="modes.js"></script>
   <script defer src="board.js?v=9e52fdd"></script>
-  <script defer src="training-progress.js?v=ddeaf52"></script>
-  <script defer src="victory.js?v=980afdc"></script>
-  <script defer src="app.js?v=adc825c"></script>
+  <script defer src="training-progress.js?v=018e09a"></script>
+  <script defer src="hero.js?v=5d56c28"></script>
+  <script defer src="victory.js?v=343318d"></script>
+  <script defer src="app.js?v=af7d2dc"></script>
 </head>
 <body data-mode="menu">
   <header class="topbar">
@@ -33,7 +35,10 @@
     <section class="mode-picker" id="mode-picker" aria-labelledby="mode-title">
       <div class="page-heading">
         <h1 id="mode-title">Выбери режим</h1>
-        <a class="gallery-link" id="menu-gallery" href="#gallery">Галерея заданий <span aria-hidden="true">→</span></a>
+        <div class="page-links">
+          <a class="gallery-link" id="menu-gallery" data-page-link href="#gallery">Галерея заданий <span aria-hidden="true">→</span></a>
+          <a class="gallery-link" data-page-link href="#hero">Героиня <span aria-hidden="true">→</span></a>
+        </div>
       </div>
       <div class="mode-grid">
         <button type="button" class="mode-card" data-mode-choice="easy" aria-labelledby="easy-name" aria-describedby="easy-detail">
@@ -57,7 +62,10 @@
     <section class="task-gallery" id="gallery" aria-labelledby="gallery-title" hidden>
       <div class="page-heading">
         <h1 id="gallery-title" tabindex="-1">Галерея заданий</h1>
-        <button type="button" id="gallery-back"><span aria-hidden="true">←</span> Назад</button>
+        <div class="page-links">
+          <a class="gallery-link" data-page-link href="#hero">Героиня <span aria-hidden="true">→</span></a>
+          <button type="button" id="gallery-back" data-page-back><span aria-hidden="true">←</span> Назад</button>
+        </div>
       </div>
       <div class="gallery-controls">
         <label for="gallery-mode">Режим</label>
@@ -71,6 +79,25 @@
       <div class="gallery-grid" id="gallery-grid"></div>
     </section>
 
+    <section class="hero-page" id="hero" aria-labelledby="hero-title" hidden>
+      <div class="page-heading">
+        <h1 id="hero-title" tabindex="-1">Ледяная картографка</h1>
+        <button type="button" data-page-back><span aria-hidden="true">←</span> Назад</button>
+      </div>
+      <div class="hero-profile">
+        <div class="hero-portrait" id="hero-portrait"></div>
+        <div class="hero-profile-copy">
+          <h2 id="hero-outfit-name"></h2>
+          <p id="hero-outfit-phase"></p>
+          <div class="hero-collection">
+            <p id="hero-summary"></p>
+            <div class="hero-progress" id="hero-progress" role="progressbar" aria-label="Открытые образы" aria-valuenow="0"></div>
+          </div>
+        </div>
+      </div>
+      <div id="hero-phases"></div>
+    </section>
+
     <div id="trainer" hidden>
       <section class="task" aria-labelledby="task-title">
         <div>
@@ -81,7 +108,10 @@
         <div class="set-picker">
           <label for="set-select">Задание</label>
           <select id="set-select"></select>
-          <a class="gallery-link" id="trainer-gallery" href="#gallery">Галерея заданий <span aria-hidden="true">→</span></a>
+          <div class="page-links">
+            <a class="gallery-link" id="trainer-gallery" data-page-link href="#gallery">Галерея заданий <span aria-hidden="true">→</span></a>
+            <a class="gallery-link" data-page-link href="#hero">Героиня <span aria-hidden="true">→</span></a>
+          </div>
         </div>
       </section>
 
@@ -199,11 +229,16 @@
     <div class="victory-particles" aria-hidden="true"></div>
     <div class="victory-message">
       <canvas class="victory-trophy" width="30" height="25" aria-hidden="true"></canvas>
+      <div class="victory-outfit" id="victory-outfit" hidden>
+        <div class="victory-outfit-art"></div>
+        <p class="victory-outfit-name"></p>
+      </div>
       <p class="victory-mode" id="victory-mode"></p>
       <h2 id="victory-title"></h2>
       <p id="victory-description"></p>
-      <form method="dialog">
+      <form class="victory-actions" method="dialog">
         <button type="submit" class="primary" autofocus>Продолжить <span aria-hidden="true">→</span></button>
+        <a class="gallery-link" id="victory-hero-link" data-page-link href="#hero" hidden>Все образы</a>
       </form>
     </div>
   </dialog>

@@ -40,5 +40,15 @@ const TrainingProgress = (() => {
     if (lastTask(mode) !== task) write(keyFor(mode, "last-task"), task);
   }
 
-  return { load, save, lastTask, selectTask };
+  function hasHeroReward(task) {
+    return read(keyFor("hero", task)) === true;
+  }
+
+  function grantHeroReward(task) {
+    if (hasHeroReward(task)) return false;
+    write(keyFor("hero", task), true);
+    return true;
+  }
+
+  return { load, save, lastTask, selectTask, hasHeroReward, grantHeroReward };
 })();

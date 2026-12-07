@@ -66,11 +66,23 @@ const Victory = (() => {
     }));
   }
 
-  function show({ modeName, taskName, complete }) {
+  function show({ modeName, taskName, complete, unlock }) {
     if (dialog.open) return;
-    dialog.dataset.complete = String(complete);
+    dialog.dataset.complete = String(complete || unlock?.final === true);
+    dialog.dataset.unlock = String(Boolean(unlock));
+    const outfit = document.getElementById("victory-outfit");
+    outfit.hidden = !unlock;
+    dialog.querySelector(".victory-trophy").hidden = Boolean(unlock);
+    document.getElementById("victory-hero-link").hidden = !unlock;
+    if (unlock) {
+      outfit.querySelector(".victory-outfit-art").replaceChildren(Hero.art(unlock));
+      outfit.querySelector(".victory-outfit-name").textContent = `Ступень ${unlock.rank} · ${unlock.title}`;
+    }
     document.getElementById("victory-mode").textContent = modeName;
-    document.getElementById("victory-title").textContent = complete ? "Вся галерея пройдена!" : "Круто сработано!";
+    let title = "Круто сработано!";
+    if (unlock) title = unlock.final ? "Коллекция собрана!" : "Новый образ открыт!";
+    if (complete) title = "Вся галерея пройдена!";
+    document.getElementById("victory-title").textContent = title;
     document.getElementById("victory-description").textContent = complete
       ? "Ты решил все задания в этом режиме. Вот это результат!"
       : `Все варианты задания «${taskName}» пройдены.`;
