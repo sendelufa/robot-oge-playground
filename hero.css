@@ -89,13 +89,15 @@
 #hero-outfit-phase { margin-top: 9px; color: var(--console-muted); }
 .hero-collection { margin-top: clamp(16px, 4vw, 32px); }
 #hero-summary { margin-bottom: 5px; font: 750 13px/1.5 var(--mono); }
-.hero-progress { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px; }
+.hero-progress { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .hero-progress span { height: 9px; background: var(--field-grid); }
 .hero-progress .earned { background: var(--ice-bright); }
 
 .hero-phase { margin-top: 20px; }
 .hero-phase h2 { margin-bottom: 8px; color: var(--ice-light); font-size: 19px; }
+.hero-bonus-note { margin-bottom: 8px; color: var(--console-muted); font-size: 13px; }
 .hero-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 139px), 1fr)); gap: 8px; }
+.hero-phase-bonus .hero-stages { grid-template-columns: minmax(0, 270px); }
 .hero-stage {
   display: grid;
   grid-template-rows: auto 1fr auto;

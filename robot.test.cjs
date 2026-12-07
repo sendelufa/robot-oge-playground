@@ -281,7 +281,6 @@ const latestExamples = [
 ];
 
 test("the six new starter fields match the reference diagrams", () => {
-  assert.equal(sets.length, 13);
   latestExamples.forEach(({ start, edges, targets, marked }, index) => {
     const set = sets[index + 7];
     const field = makeField(0, set);
@@ -289,6 +288,76 @@ test("the six new starter fields match the reference diagrams", () => {
     assert.equal(field.walls.size, edges, set.label);
     assert.deepEqual(field.targets, new Set(targets.split(" ")), set.label);
     assert.deepEqual(field.markedTarget, marked, set.label);
+  });
+});
+
+test("the polar tasks use the seven reference diagrams as their first fields", () => {
+  const polarTasks = sets.slice(13);
+  const references = [
+    { start: [-1, 4], edges: 10, targets: "-6,-1 -5,-1 -3,-1 -2,-1 -1,-1 -6,0 -5,0 -3,0 -2,0 -1,0" },
+    { start: [-1, -6], edges: 10, targets: "-5,-1 -4,-1 -2,-1 -1,-1 -5,0 -4,0 -2,0 -1,0" },
+    { start: [0, -6], edges: 10, targets: "0,-1 1,-1 3,-1 4,-1 0,0 1,0 3,0 4,0" },
+    { start: [1, 4], edges: 14, targets: "0,0 1,0 2,0 3,0 4,0 5,0 6,0 0,4 1,4 2,4 3,4 4,4 5,4 6,4" },
+    { start: [4, 0], edges: 21, targets: "0,2 1,2 2,3 3,3 4,4 5,4 6,5 7,5 8,6 9,6" },
+    { start: [-2, 1], edges: 10, targets: "-1,0 -1,1 -1,2 -1,3 -1,4 -1,5" },
+    { start: [2, 2], edges: 20, targets: "0,0 3,0" },
+  ];
+  assert.equal(polarTasks.length, references.length);
+  for (const [index, reference] of references.entries()) {
+    const set = polarTasks[index];
+    assert.equal(set.rewardGroup, "polar");
+    assert.equal(set.layouts.length, 5);
+    const field = makeField(0, set);
+    assert.deepEqual(field.start, reference.start);
+    assert.equal(field.walls.size, reference.edges);
+    assert.deepEqual(field.targets, new Set(reference.targets.split(" ")));
+  }
+});
+
+test("a single program per polar task solves all of its variations", () => {
+  const upperGap = `нц пока сверху свободно вверх кц
+нц пока не сверху свободно закрасить влево кц
+влево
+нц пока не сверху свободно закрасить влево кц
+вверх вправо
+нц пока не снизу свободно закрасить вправо кц
+вправо
+нц пока не снизу свободно закрасить вправо кц`;
+  const verticalMirror = { сверху: "снизу", снизу: "сверху", вверх: "вниз", вниз: "вверх" };
+  const lowerRight = upperGap.replace(/сверху|снизу|вверх|вниз/g, word => verticalMirror[word]);
+  const lowerLeft = lowerRight.replace(/влево|вправо/g, word => word === "влево" ? "вправо" : "влево");
+  const programs = [
+    upperGap,
+    lowerRight,
+    lowerLeft,
+    `нц пока не сверху свободно влево кц
+вправо
+нц пока не сверху свободно закрасить вправо кц
+вверх влево
+нц пока сверху свободно вверх кц
+нц пока не сверху свободно закрасить влево кц`,
+    `нц пока снизу свободно
+  вниз
+  нц пока слева свободно влево кц
+кц
+нц пока не снизу свободно
+  нц пока не снизу свободно закрасить вправо кц
+  вниз
+кц`,
+    `нц пока справа свободно вправо кц
+нц пока не справа свободно вверх кц
+вниз
+нц пока не справа свободно закрасить вниз кц`,
+    `нц пока сверху свободно вверх кц
+нц пока слева свободно влево кц
+закрасить
+нц пока справа свободно вправо кц
+закрасить`,
+  ];
+  sets.slice(13).forEach((set, index) => {
+    set.layouts.forEach((_, variant) => {
+      assert.equal(run(programs[index], variant, set).status, "passed", `${set.label}, field ${variant + 1}`);
+    });
   });
 });
 

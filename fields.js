@@ -128,6 +128,69 @@ const Fields = (() => {
       build: horizontalSnake,
       layouts: [[3, 3, 3, 3, 3], [5, 2, 2, 4, 4], [2, 4, 5, 2, 3], [4, 5, 4, 1, 5], [1, 1, 1, 1, 1]],
     },
+    {
+      id: "polar-upper-gap",
+      label: "Проход в верхней стене",
+      target: "Закрасьте клетки с обеих сторон горизонтальной стены. Клетки напротив прохода оставьте пустыми.",
+      detail: "Робот стартует слева от нижнего конца вертикальной стены. В горизонтальной стене ровно один проход шириной в клетку.",
+      rewardGroup: "polar",
+      build: sizes => twoSidedCorner(sizes, { right: true, upper: true }),
+      layouts: [[3, 2, 5], [2, 3, 4], [4, 1, 7], [1, 4, 3], [3, 3, 2]],
+    },
+    {
+      id: "polar-lower-gap-right",
+      label: "Проход в нижней стене · угол справа",
+      target: "Закрасьте клетки с обеих сторон горизонтальной стены. Клетки напротив прохода оставьте пустыми.",
+      detail: "Робот стартует слева от верхнего конца вертикальной стены. В горизонтальной стене ровно один проход шириной в клетку.",
+      rewardGroup: "polar",
+      build: sizes => twoSidedCorner(sizes, { right: true }),
+      layouts: [[2, 2, 6], [3, 1, 4], [1, 4, 8], [4, 3, 3], [2, 5, 5]],
+    },
+    {
+      id: "polar-lower-gap-left",
+      label: "Проход в нижней стене · угол слева",
+      target: "Закрасьте клетки с обеих сторон горизонтальной стены. Клетки напротив прохода оставьте пустыми.",
+      detail: "Робот стартует справа от верхнего конца вертикальной стены. В горизонтальной стене ровно один проход шириной в клетку.",
+      rewardGroup: "polar",
+      build: twoSidedCorner,
+      layouts: [[2, 2, 6], [1, 3, 4], [4, 2, 5], [3, 1, 7], [2, 4, 3]],
+    },
+    {
+      id: "polar-parallel-walls",
+      label: "Две параллельные стены",
+      target: "Закрасьте клетки непосредственно под обеими горизонтальными стенами.",
+      detail: "Стены одинаковой длины, их концы находятся друг под другом. Робот стартует под нижней стеной.",
+      rewardGroup: "polar",
+      build: parallelWalls,
+      layouts: [[7, 4, 1], [4, 2, 0], [9, 6, 8], [5, 3, 3], [8, 5, 4]],
+    },
+    {
+      id: "polar-stairs",
+      label: "Лестница вниз",
+      target: "Закрасьте клетки над горизонтальными ступенями, которые идут вправо после разворота лестницы.",
+      detail: "Робот стартует справа от самого верхнего вертикального участка. Лестница спускается влево до разворота, а затем вправо.",
+      rewardGroup: "polar",
+      build: descendingStairs,
+      layouts: [[2, 5, 2], [1, 3, 3], [3, 4, 2], [4, 3, 1], [2, 4, 4]],
+    },
+    {
+      id: "polar-outside-corner",
+      label: "Сплошной угол · снаружи",
+      target: "Закрасьте все клетки непосредственно слева от вертикальной стены.",
+      detail: "Робот стартует слева от стены на уровне одной из её клеток. Нижний конец вертикальной стены соединён с горизонтальной стеной, идущей вправо.",
+      rewardGroup: "polar",
+      build: leftOfCorner,
+      layouts: [[4, 6, 2, 1], [2, 4, 1, 3], [7, 5, 3, 0], [5, 8, 4, 4], [3, 3, 2, 2]],
+    },
+    {
+      id: "polar-room-corners",
+      label: "Прямоугольник · верхние углы",
+      target: "Закрасьте две угловые клетки внутри прямоугольника, которые примыкают к верхней стене.",
+      detail: "Робот стартует в одной из клеток внутри прямоугольника.",
+      rewardGroup: "polar",
+      build: upperRoomCorners,
+      layouts: [[4, 6, 2, 2], [3, 4, 0, 3], [7, 3, 4, 0], [5, 8, 4, 5], [2, 5, 0, 1]],
+    },
   ];
 
   function makeField(variant, set = sets[0]) {
@@ -167,6 +230,54 @@ const Fields = (() => {
         field.targets.add(`${paintX},${paintY}`);
       }
     }
+  }
+
+  function twoSidedCorner([near, far, height], { right = false, upper = false } = {}) {
+    const field = { start: [right ? -1 : 0, upper ? height - 1 : -height], walls: new Set(), targets: new Set() };
+    addSegment(field, "v", 0, upper ? 0 : -height, height);
+    for (const [x, length] of [[right ? -near : 0, near], [right ? -near - 1 - far : near + 1, far]]) {
+      addSegment(field, "h", x, 0, length, "above");
+      addSegment(field, "h", x, 0, length, "below");
+    }
+    return field;
+  }
+
+  function parallelWalls([width, distance, startX]) {
+    const field = { start: [startX, distance], walls: new Set(), targets: new Set() };
+    addSegment(field, "h", 0, 0, width, "below");
+    addSegment(field, "h", 0, distance, width, "below");
+    return field;
+  }
+
+  function descendingStairs([beforeTurn, afterTurn, treadWidth]) {
+    const topX = beforeTurn * treadWidth;
+    const field = { start: [topX, 0], walls: new Set(), targets: new Set() };
+    for (let step = 0; step < beforeTurn; step++) {
+      const x = topX - step * treadWidth;
+      addSegment(field, "v", x, step, 1);
+      addSegment(field, "h", x - treadWidth, step + 1, treadWidth);
+    }
+    for (let step = 0; step < afterTurn; step++) {
+      const x = step * treadWidth;
+      const y = beforeTurn + step;
+      addSegment(field, "v", x, y, 1);
+      addSegment(field, "h", x, y + 1, treadWidth, "above");
+    }
+    return field;
+  }
+
+  function leftOfCorner([width, height, distance, row]) {
+    const field = { start: [-distance, row], walls: new Set(), targets: new Set() };
+    addSegment(field, "v", 0, 0, height, "left");
+    addSegment(field, "h", 0, height, width);
+    return field;
+  }
+
+  function upperRoomCorners([width, height, x, y]) {
+    const field = rectangle(width, height, [x, y], {});
+    field.targets.add("0,0");
+    field.targets.add(`${width - 1},0`);
+    return field;
   }
 
   function joinedVerticalWalls([leftHeight, width, rightHeight]) {
