@@ -213,7 +213,8 @@
       ctx.stroke();
     }
 
-    const pixel = Math.max(1, Math.floor(cell * .86 * pixelRatio / 15)) / pixelRatio;
+    const idealPixel = cell * .76 * pixelRatio / 15;
+    const pixel = (Math.floor(idealPixel) || idealPixel) / pixelRatio;
     const spriteX = Math.round((pointX(rx + .5) - 7.5 * pixel) * pixelRatio) / pixelRatio;
     const spriteY = Math.round((pointY(ry + .5) - 7.5 * pixel) * pixelRatio) / pixelRatio;
     for (const [x, y, w, h, shade] of robotPixels) {
