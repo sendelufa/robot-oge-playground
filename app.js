@@ -8,7 +8,13 @@
   const canvas = byId("board");
   const runButton = byId("run");
   const setSelect = byId("set-select");
+  const menu = byId("mode-picker");
+  const trainer = byId("trainer");
+  const modeNav = byId("mode-nav");
+  const practiceControls = document.querySelectorAll("[data-practice-only]");
   const drafts = new Map();
+  let mode = "menu";
+  let lastModeCard;
   let activeSet;
   let variant = 0;
   let field;
@@ -135,7 +141,7 @@
     ctx.strokeStyle = "#9e642e";
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
-    for (const value of field.targets) {
+    for (const value of mode === "exam" ? [] : field.targets) {
       const [x, y] = value.split(",").map(Number);
       if (!onBoard(x, y)) continue;
       const px = pointX(x);
@@ -188,7 +194,10 @@
     ctx.fillRect(x + size * .39, y + size * .66, size * .22, Math.max(1, size * .04));
     ctx.restore();
 
-    canvas.setAttribute("aria-label", `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. Робот (${rx}, ${ry}). Нужно закрасить клеток: ${field.targets.size}. Закрашено клеток: ${painted?.size ?? 0}.`);
+    const position = `Робот (${rx}, ${ry}).`;
+    canvas.setAttribute("aria-label", mode === "exam"
+      ? `Стартовое поле. ${position}`
+      : `Поле, вариант ${variant + 1} из ${activeSet.layouts.length}. ${position} Нужно закрасить клеток: ${field.targets.size}. Закрашено клеток: ${painted?.size ?? 0}.`);
     byId("step-count").textContent = `Шагов: ${execution?.count ?? 0}`;
   }
 
@@ -197,15 +206,19 @@
     execution = null;
     camera = cameraFor(field);
     highlight(null);
-    setStatus("Готов к запуску", editor.value.trim()
-      ? "Запустите программу или выполните её по шагам."
-      : "Начните с команды движения или закраски.");
+    if (mode === "exam") {
+      setStatus("", "");
+    } else {
+      setStatus("Готов к запуску", editor.value.trim()
+        ? "Запустите программу или выполните её по шагам."
+        : "Начните с команды движения или закраски.");
+    }
     draw();
   }
 
   function showField(nextVariant) {
     variant = nextVariant;
-    field = makeField(variant, activeSet);
+    field = makeField(mode === "exam" ? 0 : variant, activeSet);
     byId("variant-label").textContent = `Вариант ${variant + 1} из ${activeSet.layouts.length}`;
     reset();
   }
@@ -227,13 +240,47 @@
     setSelect.selectedIndex = sets.indexOf(set);
   }
 
+  function showMode(selected, card) {
+    mode = selected;
+    lastModeCard = card;
+    const exam = mode === "exam";
+    document.body.dataset.mode = mode;
+    menu.hidden = true;
+    trainer.hidden = false;
+    modeNav.hidden = false;
+    byId("mode-name").textContent = card.querySelector("strong").textContent;
+    for (const control of practiceControls) control.hidden = exam;
+    byId("palette").hidden = mode !== "easy";
+    byId("command-reference").hidden = mode !== "type";
+    byId("check-all").textContent = exam ? "Проверить" : "Проверить все варианты";
+    editor.placeholder = mode === "easy" ? "Напишите программу или добавьте команды ниже" : "Напишите программу";
+    if (mode === "easy") editor.setAttribute("aria-describedby", "editor-hint");
+    else editor.removeAttribute("aria-describedby");
+    showField(variant);
+    byId("task-title").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  function showMenu() {
+    pause();
+    mode = "menu";
+    document.body.dataset.mode = mode;
+    trainer.hidden = true;
+    modeNav.hidden = true;
+    menu.hidden = false;
+    lastModeCard?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
   function parsedProgram() {
     try {
       return Robot.compile(editor.value);
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
-      highlight(error.line, true);
-      setStatus("Ошибка в программе", `Строка ${error.line}. ${error.message}`, "error");
+      if (mode !== "exam") {
+        highlight(error.line, true);
+        setStatus("Ошибка в программе", `Строка ${error.line}. ${error.message}`, "error");
+      }
       return null;
     }
   }
@@ -296,10 +343,15 @@
   function checkAll() {
     reset();
     const program = parsedProgram();
-    if (!program) return;
-    const results = activeSet.layouts.map((_, index) =>
+    const results = program ? activeSet.layouts.map((_, index) =>
       Robot.finish(Robot.createRun(program, makeField(index, activeSet))),
-    );
+    ) : [];
+    if (mode === "exam") {
+      const passed = program !== null && results.every(result => result.status === "passed");
+      setStatus(passed ? "Пройдено" : "Не пройдено", "", passed ? "success" : "error");
+      return;
+    }
+    if (!program) return;
     const passed = results.filter(result => result.status === "passed").length;
     const firstFailure = results.findIndex(result => result.status !== "passed");
     if (firstFailure >= 0) showField(firstFailure);
@@ -356,6 +408,8 @@
   }
 
   setSelect.append(...sets.map(set => new Option(set.label)));
+  connectModeMenu(showMode);
+  byId("mode-back").addEventListener("click", showMenu);
   setSelect.addEventListener("change", () => showSet(sets[setSelect.selectedIndex]));
   byId("next-field").addEventListener("click", () => showField((variant + 1) % activeSet.layouts.length));
   byId("step").addEventListener("click", () => {
@@ -370,7 +424,8 @@
   editor.addEventListener("keydown", event => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      toggleRun();
+      if (mode === "exam") checkAll();
+      else toggleRun();
     }
   });
   byId("palette").addEventListener("click", event => {
