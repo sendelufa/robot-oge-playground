@@ -12,6 +12,26 @@
   const trainer = byId("trainer");
   const modeNav = byId("mode-nav");
   const practiceControls = document.querySelectorAll("[data-practice-only]");
+  const theme = getComputedStyle(document.documentElement);
+  const color = name => theme.getPropertyValue(`--${name}`).trim();
+  const fieldColors = {
+    cell: color("field-cell"),
+    grid: color("field-grid"),
+    target: color("field-target"),
+    wall: color("console-text"),
+    error: color("field-error"),
+    amber: color("arcade-amber"),
+    jade: color("arcade-jade"),
+    rust: color("arcade-rust"),
+    blue: color("arcade-blue"),
+  };
+  const robotPixels = [
+    [6, 0, 3, 2, "rust"], [7, 2, 1, 2, "rust"],
+    [1, 4, 13, 9, "rust"], [0, 6, 15, 5, "rust"],
+    [2, 5, 11, 7, "jade"], [1, 7, 13, 4, "jade"],
+    [3, 6, 9, 5, "amber"], [4, 7, 2, 2, "blue"], [9, 7, 2, 2, "blue"],
+    [6, 10, 3, 1, "rust"], [2, 13, 3, 2, "rust"], [10, 13, 3, 2, "rust"],
+  ];
   const drafts = new Map();
   let mode = "menu";
   let lastModeCard;
@@ -132,18 +152,18 @@
     ctx.beginPath();
     ctx.rect(left, top, cell * cols, cell * rows);
     ctx.clip();
-    ctx.fillStyle = "#f8faf5";
+    ctx.fillStyle = fieldColors.cell;
     ctx.fillRect(left, top, cell * cols, cell * rows);
     const painted = execution?.painted;
-    ctx.fillStyle = "#edb16e";
+    ctx.fillStyle = fieldColors.jade;
     for (const value of painted ?? []) {
       const [x, y] = value.split(",").map(Number);
       if (onBoard(x, y)) ctx.fillRect(pointX(x), pointY(y), cell, cell);
     }
 
     const inset = Math.min(3, cell * .15);
-    ctx.fillStyle = "#edb16e50";
-    ctx.strokeStyle = "#9e642e";
+    ctx.fillStyle = fieldColors.target;
+    ctx.strokeStyle = fieldColors.amber;
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
     for (const value of field.targets) {
@@ -151,29 +171,30 @@
       if (!onBoard(x, y)) continue;
       const px = pointX(x);
       const py = pointY(y);
-      if (!painted?.has(value)) ctx.fillRect(px, py, cell, cell);
+      if (painted?.has(value)) continue;
+      ctx.fillRect(px, py, cell, cell);
       ctx.strokeRect(px + inset, py + inset, cell - inset * 2, cell - inset * 2);
     }
     ctx.setLineDash([]);
 
     if (field.markedTarget) {
       const [x, y] = field.markedTarget;
-      ctx.fillStyle = "#79451f";
+      ctx.fillStyle = painted?.has(`${x},${y}`) ? fieldColors.blue : fieldColors.amber;
       ctx.font = `700 ${Math.round(cell * .49)}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("X", pointX(x + .5), pointY(y + .5));
     }
 
-    ctx.strokeStyle = "#dbe6dc";
+    ctx.strokeStyle = fieldColors.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = camera.x; x <= camera.x + cols; x++) segment(x, camera.y, x, camera.y + rows);
     for (let y = camera.y; y <= camera.y + rows; y++) segment(camera.x, y, camera.x + cols, y);
     ctx.stroke();
     ctx.lineWidth = Math.max(2.4, cell * .12);
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#263d3d";
+    ctx.lineCap = "square";
+    ctx.strokeStyle = fieldColors.wall;
     ctx.beginPath();
     for (const wall of field.walls) {
       const [axis, x, y] = wallCoordinates(wall);
@@ -186,26 +207,19 @@
     ctx.stroke();
     if (execution?.hit) {
       const [axis, x, y] = wallCoordinates(execution.hit);
-      ctx.strokeStyle = "#b6403f";
+      ctx.strokeStyle = fieldColors.error;
       ctx.beginPath();
       segment(x, y, x + Number(axis === "h"), y + Number(axis === "v"));
       ctx.stroke();
     }
 
-    ctx.fillStyle = execution?.hit ? "#b6403f" : "#245c43";
-    const size = cell * .73;
-    const x = pointX(rx) + (cell - size) / 2;
-    const y = pointY(ry) + (cell - size) / 2;
-    ctx.beginPath();
-    ctx.roundRect(x, y, size, size, size * .26);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    for (const offset of [.34, .66]) {
-      ctx.beginPath();
-      ctx.arc(x + size * offset, y + size * .46, size * .068, 0, Math.PI * 2);
-      ctx.fill();
+    const pixel = Math.max(1, Math.floor(cell * .86 * pixelRatio / 15)) / pixelRatio;
+    const spriteX = Math.round((pointX(rx + .5) - 7.5 * pixel) * pixelRatio) / pixelRatio;
+    const spriteY = Math.round((pointY(ry + .5) - 7.5 * pixel) * pixelRatio) / pixelRatio;
+    for (const [x, y, w, h, shade] of robotPixels) {
+      ctx.fillStyle = execution?.hit && shade === "jade" ? fieldColors.error : fieldColors[shade];
+      ctx.fillRect(spriteX + x * pixel, spriteY + y * pixel, w * pixel, h * pixel);
     }
-    ctx.fillRect(x + size * .39, y + size * .66, size * .22, Math.max(1, size * .04));
     ctx.restore();
 
     const offscreen = !onBoard(rx, ry);
@@ -222,7 +236,7 @@
     camera = cameraFor(field);
     highlight(null);
     if (mode === "exam") {
-      setStatus("", "");
+      byId("exam-status").textContent = "";
     } else {
       setStatus("Готов к запуску", editor.value.trim()
         ? "Запустите программу или выполните её по шагам."
@@ -267,8 +281,8 @@
     for (const control of practiceControls) control.hidden = exam;
     byId("palette").hidden = mode !== "easy";
     byId("command-reference").hidden = mode !== "type";
-    byId("check-all").textContent = exam ? "Проверить" : "Проверить все варианты";
-    editor.placeholder = mode === "easy" ? "Напишите программу или добавьте команды ниже" : "Напишите программу";
+    byId("exam-controls").hidden = !exam;
+    editor.placeholder = "Напишите программу";
     if (mode === "easy") editor.setAttribute("aria-describedby", "editor-hint");
     else editor.removeAttribute("aria-describedby");
     showField(variant);
@@ -363,7 +377,7 @@
     ) : [];
     if (mode === "exam") {
       const passed = program !== null && results.every(result => result.status === "passed");
-      setStatus(passed ? "Пройдено" : "Не пройдено", "", passed ? "success" : "error");
+      byId("exam-status").textContent = passed ? "Пройдено" : "Не пройдено";
       return;
     }
     if (!program) return;
@@ -433,6 +447,7 @@
   });
   byId("reset").addEventListener("click", reset);
   byId("check-all").addEventListener("click", checkAll);
+  byId("exam-check").addEventListener("click", checkAll);
   runButton.addEventListener("click", toggleRun);
   editor.addEventListener("scroll", syncGutter);
   editor.addEventListener("input", changed);

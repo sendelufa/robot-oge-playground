@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#202D85">
   <title>Робот · тренажёр ОГЭ по информатике для 9 класса</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=35efab0">
   <script defer src="robot.js"></script>
   <script defer src="fields.js?v=47ac8a0"></script>
   <script defer src="modes.js"></script>
-  <script defer src="app.js?v=86b5be7"></script>
+  <script defer src="app.js?v=c44ea70"></script>
 </head>
 <body data-mode="menu">
   <header class="topbar">
@@ -63,23 +63,30 @@
 
       <div class="workspace">
         <section class="panel" aria-labelledby="program-title">
-          <div class="panel-header">
+          <div class="panel-header program-header">
             <h2 id="program-title"><label for="program">Программа</label></h2>
+            <kbd class="run-shortcut" title="Запуск или проверка из редактора">Ctrl / ⌘ + Enter</kbd>
+          </div>
+          <div class="toolbar">
+            <div class="run-controls" data-practice-only role="group" aria-label="Выполнение программы">
+              <button type="button" class="primary" id="run" aria-keyshortcuts="Control+Enter Meta+Enter"><span aria-hidden="true">▶</span> Запустить</button>
+              <button type="button" id="step"><span aria-hidden="true">▸|</span> Шаг</button>
+              <button type="button" class="icon-button" id="reset" aria-label="Сбросить поле" title="Сбросить поле">↺</button>
+              <select id="speed" aria-label="Скорость выполнения" title="Скорость выполнения">
+                <option value="430">0,5×</option>
+                <option value="155" selected>1×</option>
+                <option value="60">2×</option>
+                <option value="24">4×</option>
+              </select>
+            </div>
+            <div class="exam-controls" id="exam-controls" hidden>
+              <button type="button" class="primary" id="exam-check" aria-keyshortcuts="Control+Enter Meta+Enter">Проверить</button>
+              <p id="exam-status" role="status"></p>
+            </div>
           </div>
           <div class="editor">
             <div class="gutter" aria-hidden="true"><div id="line-numbers"></div></div>
             <textarea id="program" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off" maxlength="16000"></textarea>
-          </div>
-          <div class="toolbar" data-practice-only>
-            <button type="button" class="primary" id="run"><span aria-hidden="true">▶</span> Запустить</button>
-            <button type="button" id="step"><span aria-hidden="true">▸|</span> Шаг</button>
-            <button type="button" class="icon-button" id="reset" aria-label="Сбросить поле" title="Сбросить поле">↺</button>
-            <select id="speed" aria-label="Скорость выполнения">
-              <option value="430">0,5×</option>
-              <option value="155" selected>1×</option>
-              <option value="60">2×</option>
-              <option value="24">4×</option>
-            </select>
           </div>
           <div class="palette" id="palette" hidden>
             <div class="palette-header">
@@ -135,10 +142,10 @@
             </div>
             <p id="step-count" data-practice-only>Шагов: 0</p>
           </div>
-          <div class="result" id="result">
+          <div class="result" id="result" data-practice-only>
             <div class="result-text">
               <h3 id="status-title" role="status">Готов к запуску</h3>
-              <p id="status-detail" data-practice-only>Начните с команды движения или закраски.</p>
+              <p id="status-detail">Начните с команды движения или закраски.</p>
             </div>
             <button type="button" id="check-all">Проверить все варианты</button>
           </div>
