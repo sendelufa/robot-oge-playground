@@ -325,7 +325,7 @@
       const badge = document.createElement("span");
       badge.className = "gallery-status";
       preview.append(thumbnail, number);
-      card.append(preview, name, badge);
+      card.append(preview, name, badge, Victory.createMedal());
       galleryGrid.append(card);
       galleryCards.push({ card, set, badge });
 

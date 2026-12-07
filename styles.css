@@ -155,7 +155,12 @@ main { padding-block: 36px 46px; }
   font-weight: 720;
 }
 #gallery-summary { margin-inline-start: auto; color: var(--console-muted); }
-.gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr)); gap: 12px; }
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr));
+  gap: 24px 12px;
+  padding-top: 16px;
+}
 .gallery-card {
   position: relative;
   min-width: 0;
@@ -169,8 +174,22 @@ main { padding-block: 36px 46px; }
   text-align: left;
   transition: transform 110ms ease, border-color 110ms ease;
 }
+.gallery-card:has(.gallery-status[data-state="passed"]) { border-color: var(--arcade-jade); }
 .gallery-card:is(:hover, [aria-current]) { border-color: var(--arcade-amber); }
 .gallery-card:active { transform: translateY(2px); }
+.gallery-medal {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: -16px;
+  inset-inline-end: -8px;
+  width: 68px;
+  height: 68px;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 3px 0 var(--console-dark));
+  pointer-events: none;
+}
+.gallery-card:has(.gallery-status[data-state="passed"]) .gallery-medal { display: block; }
 .gallery-preview {
   position: relative;
   display: block;
