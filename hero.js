@@ -1,37 +1,48 @@
 "use strict";
 
 const Hero = (() => {
-  const imagePath = "assets/ice-cartographer.webp";
-  const sheets = new Map();
-  const portraitCrop = [0, 0, 640, 960];
+  const spritePath = "assets/ice-cartographer-sprites";
+  const spriteSize = 1152;
+  const sceneWidth = 1480;
+  const spriteGap = 24;
+  // Widths of the visible artwork inside the square PNGs, in sprite pixels.
+  const heroineWidths = {
+    9: 620, 10: 584, 11: 661, 12: 663, 13: 794, 14: 515,
+    15: 406, 16: 596, 17: 379, 18: 633, 19: 518, 20: 603,
+  };
+  const foxes = {
+    9: { name: "Песец-малыш", width: 280 },
+    11: { name: "Песец-проводник", width: 328 },
+    13: { name: "Песец-хранитель", width: 421 },
+  };
   const phases = [
     { title: "Следопыт", outfits: [
-      ["Первый выход", [216, 0, 157, 309]],
-      ["Зимняя куртка", [526, 0, 182, 309]],
-      ["Шарф следопыта", [749, 0, 393, 309]],
-      ["Снегоступы", [1184, 0, 303, 309]],
+      ["Первый выход"],
+      ["Зимняя куртка"],
+      ["Шарф следопыта"],
+      ["Снегоступы"],
     ] },
     { title: "Механик", outfits: [
-      ["Плащ механика", [202, 312, 181, 320]],
-      ["Ледяные перчатки", [492, 312, 215, 320], "polygon(0 0, 100% 0, 100% 100%, 12% 100%, 12% 83%, 0 83%)"],
-      ["Кристальный ранец", [811, 312, 196, 320], "polygon(0 0, 100% 0, 100% 100%, 10% 100%, 10% 83%, 0 83%)"],
-      ["Морозная кисть", [1097, 312, 310, 320]],
+      ["Плащ механика"],
+      ["Ледяные перчатки"],
+      ["Кристальный ранец"],
+      ["Морозная кисть"],
     ] },
-    { title: "Хранитель льда", outfits: [
-      ["Снежная мантия", [13, 682, 280, 320]],
-      ["Ледяные доспехи", [302, 668, 253, 334]],
-      ["Корона и ледяная лента", [553, 655, 270, 347]],
-      ["Кристальный веер", [817, 639, 269, 363]],
-      ["Хранительница льда", [1044, 639, 488, 370], "polygon(16% 0, 100% 0, 100% 100%, 0 100%, 0 90%, 4% 86%, 4% 58%, 13% 49%)"],
+    { title: "Хранительница льда", outfits: [
+      ["Снежная мантия"],
+      ["Ледяные доспехи"],
+      ["Корона и ледяная лента"],
+      ["Кристальный веер"],
+      ["Хранительница льда"],
     ] },
     { title: "Полярная серия", bonus: true, outfits: [
-      ["Небесный мост", portraitCrop, null, "polar-upper-gap"],
-      ["Береговой дозор", portraitCrop, null, "polar-lower-gap-right"],
-      ["Снежный проводник", portraitCrop, null, "polar-lower-gap-left"],
-      ["Северный чертёж", portraitCrop, null, "polar-parallel-walls"],
-      ["Ступени метели", portraitCrop, null, "polar-stairs"],
-      ["Ледяной отвес", portraitCrop, null, "polar-outside-corner"],
-      ["Полярное сияние", portraitCrop, null, "polar-room-corners"],
+      ["Небесный мост", "polar-upper-gap"],
+      ["Береговой дозор", "polar-lower-gap-right"],
+      ["Снежный проводник", "polar-lower-gap-left"],
+      ["Северный чертёж", "polar-parallel-walls"],
+      ["Ступени метели", "polar-stairs"],
+      ["Ледяной отвес", "polar-outside-corner"],
+      ["Полярное сияние", "polar-room-corners"],
     ] },
   ];
   const { sets } = Fields;
@@ -47,12 +58,12 @@ const Hero = (() => {
   const phaseList = document.getElementById("hero-phases");
   const track = [];
 
-  function loadSheet(path) {
-    const image = new Image();
-    image.src = path;
-    return image.decode().then(() => image).catch(() => {
-      sheets.delete(path);
-    });
+  function foxRankFor(stage, mainEarned) {
+    const rank = stage.taskId ? mainEarned : stage.rank;
+    if (rank >= 13) return 13;
+    if (rank >= 11) return 11;
+    if (rank >= 9) return 9;
+    return 0;
   }
 
   function lock() {
@@ -62,22 +73,33 @@ const Hero = (() => {
     return icon;
   }
 
-  function art(stage) {
-    const [x, y, width, height] = stage.crop;
+  function art(stage, foxRank = foxRankFor(stage, earnedMainCount())) {
+    const rank = String(stage.rank).padStart(2, "0");
     const frame = document.createElement("span");
     frame.className = "hero-art";
-    frame.style.setProperty("--art-ratio", width / height);
-    if (stage.mask) frame.style.clipPath = stage.mask;
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    canvas.setAttribute("aria-hidden", "true");
-    frame.append(canvas);
-    const path = stage.taskId ? `assets/${stage.taskId}.webp` : imagePath;
-    if (!sheets.has(path)) sheets.set(path, loadSheet(path));
-    sheets.get(path).then(image => {
-      if (image) canvas.getContext("2d").drawImage(image, x, y, width, height, 0, 0, width, height);
-    });
+    frame.dataset.foxRank = foxRank;
+    frame.style.setProperty("--art-ratio", sceneWidth / spriteSize);
+    const heroine = new Image();
+    heroine.className = "hero-art-cartographer";
+    heroine.width = heroine.height = spriteSize;
+    heroine.alt = "";
+    heroine.decoding = "async";
+    heroine.src = `${spritePath}/heroines/${rank}.png`;
+    frame.append(heroine);
+    if (foxRank) {
+      const { name, width } = foxes[foxRank];
+      const heroineOffset = (width + spriteGap) * 50 / sceneWidth;
+      const foxOffset = (heroineWidths[stage.rank] + spriteGap) * 50 / sceneWidth;
+      heroine.style.left = `${50 - heroineOffset}%`;
+      const fox = new Image();
+      fox.className = "hero-art-fox";
+      fox.width = fox.height = spriteSize;
+      fox.style.left = `${50 + foxOffset}%`;
+      fox.alt = name;
+      fox.decoding = "async";
+      fox.src = `${spritePath}/foxes/${String(foxRank).padStart(2, "0")}.png`;
+      frame.append(fox);
+    }
     return frame;
   }
 
@@ -111,9 +133,11 @@ const Hero = (() => {
       const stage = stages[index];
       const locked = stage.taskId ? !completedBonus.has(stage.taskId) : index >= mainEarned;
       if (!locked) latest = stage;
-      if (card.disabled === locked) continue;
+      const illustration = card.querySelector(".hero-stage-illustration");
+      const foxRank = foxRankFor(stage, mainEarned);
+      if (card.disabled === locked && (locked || illustration.firstElementChild.dataset.foxRank === String(foxRank))) continue;
       card.disabled = locked;
-      card.querySelector(".hero-stage-illustration").replaceChildren(locked ? lock() : art(stage));
+      illustration.replaceChildren(locked ? lock() : art(stage, foxRank));
       card.querySelector(".hero-stage-name").textContent = locked
         ? `${stage.taskId ? "Задание" : "Ступень"} ${stage.rank}`
         : `${stage.rank}. ${stage.title}`;
@@ -139,9 +163,9 @@ const Hero = (() => {
       phaseTitles.push({ heading, title: phase.title, firstRank: stages.length + 1, bonus: phase.bonus });
       const row = document.createElement("div");
       row.className = "hero-stages";
-      for (const [title, crop, mask, taskId] of phase.outfits) {
+      for (const [title, taskId] of phase.outfits) {
         const rank = stages.length + 1;
-        const stage = { rank, title, crop, mask, phase: phase.title, taskId };
+        const stage = { rank, title, phase: phase.title, taskId };
         stages.push(stage);
         const card = document.createElement("button");
         card.className = "hero-stage";
